@@ -907,3 +907,35 @@ with the failing clause and its numbers, and leave the fresh segments unopened."
 - **Fresh segments:** unopened and unselected.
 - **Next:** Sumit chose path A. A new registration T2 (draft `stepT2_registration_DRAFT.md`) goes to the Bridge for
   one reader before commit. It is judged only on fresh segments.
+
+## 2026-11-30 01:20–01:40 — T2 §3.1 C11 true-lag plant: graded CAUGHT (Reading A, the Bridge's ruling); validation prediction sealed
+
+**The plant** (binding, run once; `results/coh2t/t2/c11true_plant.json`, committed at 44ae62f). Mean χ² at p16, true
+lag, 200 planted injections per detector (planted excess 3.0, confirmed noise-free at 983545d):
+- H1: 31.73 ± 0.63, z = +2.74;
+- L1: 32.57 ± 0.62, z = +4.15.
+
+**Graded outcome (the Bridge's ruling (a); the registration governs):**
+- **Plant CAUGHT by the registered gate.** §4 defines the gate as |mean − 30| ≤ 3·SE in H1 AND L1, and L1 is outside it.
+- **The prediction "fails at ≥ 4·SE" is a MISS** (H1 z = 2.74).
+- The code's `caught = false` (`coh2t_c11true.py`, which requires all detectors) is an **unregistered per-detector
+  criterion: reported, not graded**, the same treatment as B4's best-config clause. The JSON is left as written.
+- The code files are unchanged from e4b0c5d to 44ae62f. The `dirty` flag in the env stamp comes from docs and
+  result folders only.
+
+**Honest limit, carried into any write-up:** this run did NOT show that the gate can catch a +10 % χ² excess in H1
+alone. A passing C11 true-lag gate establishes calibration within about ±3·SE per detector (SE ≈ 0.55–0.63 here, so
+about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
+
+**Sealed prediction for the validation (written before it runs):**
+- The validation uses the SAME 200 injections and the same twin noise, unplanted. So plant − validation per
+  injection = the planted excess + a zero-mean noise cross term. The cross term's per-injection sd is
+  √(4·p·Σ|d_j|²) = √12 ≈ 3.5, so the mean over 200 has an sd of ≈ 0.25.
+- Hypothesis: H1's true-lag noise mean sits below 30, which is what the plant's H1 shortfall suggests.
+- **Predicted validation means (80 % intervals):**
+  - **H1 28.7 [28.4, 29.1], z ≈ −2.1 to −2.4: PASS**, inside 3·SE.
+  - **L1 29.6 [29.2, 29.9]: PASS.**
+- **P(validation passes in both) ≈ 0.85.** A real H1 deficit near 28.7 is still inside the bar. "Would likely fail
+  in H1" does not follow and is withdrawn.
+- **Paired difference (reported only):** mean plant − validation **3.0 ± 0.25 in each detector**. A clear shortfall
+  would mean the noisy pipeline does not recover the planted excess.
