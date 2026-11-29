@@ -185,9 +185,21 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
 
 - **The pilot** is one realisation, 12,500 samples, run for cost and memory only. It is **not read against the
   prediction.** Its outputs are not opened for the ratio; only its timing and footprint are logged.
-- **Pilot seed, fixed now:** its own throwaway realisation index, r = 98, with lal seed 7,000,000 + 1,000·98 +
-  2·segment + detector. Realisation 99 stays reserved for the pre-check, and the gate's 8 realisations use r = 0–7.
+- **Pilot seed, fixed now (corrected by the erratum below):** its own throwaway realisation index, r = 98.
   **The pilot is NOT reused as one of the 8,** and its outputs are deleted after the timing is logged.
+- **Pre-result erratum (2026-11-30, before the pilot or any matched-time K1 number; the Bridge's ruling (ii)).**
+  - This section first read, verbatim: "Pilot seed, fixed now: its own throwaway realisation index, r = 98, with lal
+    seed 7,000,000 + 1,000·98 + 2·segment + detector. Realisation 99 stays reserved for the pre-check, and the gate's
+    8 realisations use r = 0–7."
+  - **That formula was wrong.** It is C10's old pycbc formula. Since C21/C22 the K1 generator is the FIR generator,
+    seeded by numpy SeedSequence **[SEED, 22, r, segment, detector]** (`coh2t_drive.k1_series`).
+  - Under that formula, r = 0–7 are exactly the FIR noise series step T's K1 used (`range(N_REAL)`). The
+    re-validation would then re-read the noise behind the known failure (1.147), with only the sampling times
+    changed.
+  - **New indices:** **gate r = 10–17** (unused); pilot **r = 98**; pre-check **r = 99**. They are fixed in
+    `coh2t_k1mt.py` as a constant, asserted disjoint from {0..7, 98, 99}, with the pilot not among them.
+  - **The sampler** that picks each realisation's twin times uses seed family [SEED, 23, r] with the same r. Its
+    collision with the registered families is checked in code.
 - **Then the full 8 realisations, once.** The gate is the registered K1 at p16: clause 1 within ±15 % at 10⁻²; the
   depth ratio in [0.5, 2] at the 20-event level; Allen off-grid as committed.
   - **Prediction:** clause 1 ≈ 1.11 (the χ²-only value at p16), 80 % interval [1.03, 1.19]; P(pass) ≈ 0.75.
