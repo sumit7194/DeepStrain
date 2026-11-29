@@ -1,0 +1,8 @@
+slots per segment 923 | twin share per H1 seg max 0.053 min 0.032 | L1 max 0.090
+8 {'per_realisation': 12500, 'exhaustions': 1673}
+9 {'per_realisation': 11112, 'exhaustions': 660}
+10 {'per_realisation': 10000, 'exhaustions': 45}
+11 {'per_realisation': 9091, 'exhaustions': 0}
+12 {'per_realisation': 8334, 'exhaustions': 0}
+13 {'per_realisation': 7693, 'exhaustions': 0}
+14 {'per_realisation': 7143, 'exhaustions': 0}
