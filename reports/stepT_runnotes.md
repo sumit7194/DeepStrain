@@ -890,3 +890,20 @@ IDs are in `results/coh2t/L128_c12/`.
 - Clause 3: about 29 h at L128.
 - Recommendation: L384 not under the current registration. Either a registered fix, with fg scored on the full path
   and K1/C11(a) diagnosed first, or stop.
+
+## 2026-11-30 — G0 NOT PASSED (clause 2) at L128: Sumit's ruling via the Bridge (path A); recorded verbatim
+
+**Recorded against the registered §11, verbatim: "FAIL otherwise, with no exceptions: STOP, record 'G0 not passed'
+with the failing clause and its numbers, and leave the fresh segments unopened."**
+- **G0 NOT PASSED. Failing clause: 2 (gates).**
+  - K2 FAIL at every p: 12-injection record 6/3/3 failures; registered-15 post-result 7/4/4; worst 18.6 % (anchor
+    flip, inj 157, p8).
+  - K1 clause 1 FAIL at p4 (1.329) and p8 (1.314); PASS at p16 (1.147, margin 0.003).
+  - C11(a) on-grid FAIL at H1 p16 (mean χ² 28.30 against the noise mean 30).
+- **Clause 1:** R_tune 1.826, CI90 ≥ 1.58 at every p. Passes, and is unaffected by K2's bias (test H).
+- **Clause 3:** about 29 h at L128. Passes.
+- **Diagnosis attached:** `stepT_k2_note.md`, `stepT_k2_diagnosis.md`.
+- **Configurations evaluated:** 3 of the 6 in §4 (L128 only). L384 was not run, by Sumit's ruling.
+- **Fresh segments:** unopened and unselected.
+- **Next:** Sumit chose path A. A new registration T2 (draft `stepT2_registration_DRAFT.md`) goes to the Bridge for
+  one reader before commit. It is judged only on fresh segments.
