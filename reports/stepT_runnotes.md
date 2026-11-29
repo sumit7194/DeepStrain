@@ -961,3 +961,18 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
 - **The limit stands:** the gate establishes calibration within about ±6 % per detector, nothing stronger.
 
 **Next:** §6 step 3, the K1 matched-time pilot (r = 98). It runs alone because it is the cost measurement.
+
+## 2026-11-30 — Finding about step T's K1: C10's sampler silently re-drew twins whenever a segment was full
+
+- **The mechanism.** Step T's K1-(A) plan (`coh2t_drive`, the C10 sampling loop) picked a random twin candidate
+  for each MC sample. When that twin's (H1 segment, L1 segment) had no free 4-s slot left, the loop
+  `while True: ... if len(free): break` drew ANOTHER twin.
+- **What it did.** Samples were silently moved away from the busiest segments, so the MC's box and segment mix was
+  not the twin pool's. Nothing logged or counted it.
+- **Size.** T2's balanced assignment at the same 8 × 12,500 exhausts on 1,673 samples (1.7 %). The busiest L1
+  segment holds 9.0 % of all twins against a capacity of 923 slots per realisation. Step T's random draw would have
+  hit full segments at about this rate and re-drawn each time.
+- **Scope.** It biased step T's K1 sample composition toward less-busy segments, on top of the diagnosed v
+  time-sampling mismatch. It does not change the recorded G0 outcome, and step T is not re-graded. T2's F4 design
+  removes it by balanced assignment with exhaustion counted and stopped on (errata 2 and 3).
+- Exposed by the F4 dry run (`k1mt_exhaust.txt`, ac0f103).

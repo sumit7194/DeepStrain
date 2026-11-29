@@ -11,14 +11,14 @@ at a random independent 4-s slot of its own (box, H1 segment i, L1 segment iL) -
   * v by assignment: in the reduction, each sample's v is read at ITS twin's time (the sample's anchor times shifted
     by twin_i_c - i_c), not at its own random slot. The noise stays independent of the twin's.
 Slots: family [SEED, 25, r]; C10's rule (no two samples of a realisation share a 4-s slot in the same H1 or L1 series);
-every exhaustion is counted and logged. Gate realisations r = 10..17 (8 x 12,500), pilot r = 98 (own permutation
+every exhaustion is counted and logged. Gate realisations r = 10..21 (12 x 8,334 = 100,008; erratum 3), pilot r = 98 (own permutation
 [SEED, 24, 98], thrown away), pre-check r = 99 reserved.
 
   python benchmark/coh2t_k1mt.py balance        # F4 balance check + its must-fail plant (C10 v at own slot); no noise
   python benchmark/coh2t_k1mt.py plan <r>        # realisation r's samples (write-once)
   python benchmark/coh2t_k1mt.py loop <r>        # run it in sub-runs of 50 boxes (memory recycle), resumable
   python benchmark/coh2t_k1mt.py pilotclean      # after the pilot: log its cost, delete its outputs unread
-  python benchmark/coh2t_k1mt.py gate            # reduce r = 10..17, evaluate the registered K1 at p = 16 (once)
+  python benchmark/coh2t_k1mt.py gate            # reduce r = 10..21, evaluate the registered K1 at p = 16 (once)
 """
 import glob
 import json
@@ -33,9 +33,9 @@ import numpy as np
 import coh2t_drive as D
 
 L_MAX, P_GATE, PILOT_R = 128, 16, 98
-GATE_R = (10, 11, 12, 13, 14, 15, 16, 17)       # T2 §3.2 erratum 1 (the Bridge 2026-11-30): fresh FIR realisations
-PER_R = D.N_MC // D.N_REAL                      # 12,500
-assert len(GATE_R) == D.N_REAL and not set(GATE_R) & (set(range(8)) | {98, 99}), "gate realisations must be fresh"
+GATE_R = tuple(range(10, 22))                   # T2 §3.2 erratum 3 (the Bridge 2026-11-30): R = 12 fresh FIR realisations
+PER_R = 8334                                    # 12 x 8,334 = 100,008 samples (smallest R with 0 exhaustions, plus one)
+assert len(GATE_R) == 12 and not set(GATE_R) & (set(range(8)) | {98, 99}), "gate realisations must be fresh"
 assert PILOT_R not in GATE_R and PILOT_R != 99
 assert not {(2, 24), (3, 24), (3, 25)} & D.SEED_FAMILIES, "new seed families collide with a registered family"
 T2 = D.OUT / "t2"
@@ -119,7 +119,7 @@ def v_lookup():
 
 
 def balance():
-    """F4's balance check (no noise, no K1 number): v at the ASSIGNED twin times of r = 10..17's samples against the
+    """F4's balance check (no noise, no K1 number): v at the ASSIGNED twin times of r = 10..21's samples against the
     full twin pool; must-fail plant: the same samples' v at their OWN random slots (step T's C10 reading)."""
     twins = twins_all()
     segs, v_at = v_lookup()

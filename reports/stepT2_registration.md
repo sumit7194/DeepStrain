@@ -246,7 +246,21 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
   - **Cost:** as registered, ≈ 25–37 h (8 realisations of step T's design, measured 3.0–5.0 h each), plus the pilot.
     The value gate applies: the pilot's measured time and the projection go to the Bridge, and anything over 72 h
     goes to Sumit.
-- **Then the full 8 realisations, once.** The gate is the registered K1 at p16: clause 1 within ±15 % at 10⁻²; the
+- **Pre-result erratum 3 (2026-11-30; the Bridge's ruling; no noise generated, no K1 number exists).**
+  - *Why:* under erratum 2's balanced assignment at 8 × 12,500, **1,673 samples found no free 4-s slot**
+    (`k1mt_f4_balance.json`). The busiest L1 segment holds 9.0 % of all twin candidates, so it needed ≈ 1,125 slots
+    per realisation against 923.
+  - *Dry run* (no noise; `t2_checks/k1mt_exhaust.py`, `k1mt_exhaust.txt`): exhaustions are 1,673 / 660 / 45 / 0 /
+    0 at R = 8 / 9 / 10 / 11 / 12.
+  - *Rule, set before any noise:* the smallest R with 0 exhaustions, plus one for margin.
+  - **The result: R = 12 realisations × 8,334 = 100,008 samples** (8 more than N_MC, from rounding up). Fresh
+    **r = 10–21**, disjoint from 0–7, 98 and 99. The pilot r = 98 runs at 8,334. The pre-check r = 99 stays
+    reserved. The busiest L1 segment then fills ≈ 81 % of its slots.
+  - The balance check and its plant are re-run on r = 10–21 before the pilot, under the same bar and STOP rule, and
+    must show 0 exhaustions.
+  - The statistic, the bars and the sealed prediction are unchanged. Cost estimate: ≈ 28–42 h; the pilot measures
+    it.
+- **Then the full 12 realisations, once.** The gate is the registered K1 at p16: clause 1 within ±15 % at 10⁻²; the
   depth ratio in [0.5, 2] at the 20-event level; Allen off-grid as committed.
   - **Prediction:** clause 1 ≈ 1.11 (the χ²-only value at p16), 80 % interval [1.03, 1.19]; P(pass) ≈ 0.75.
   - Failure: **STOP**, T2 not started.
