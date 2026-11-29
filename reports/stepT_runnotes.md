@@ -939,3 +939,25 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
   in H1" does not follow and is withdrawn.
 - **Paired difference (reported only):** mean plant − validation **3.0 ± 0.25 in each detector**. A clear shortfall
   would mean the noisy pipeline does not recover the planted excess.
+
+## 2026-11-30 ~02:00 — T2 §3.1 C11 true-lag validation: PASSED (binding, run once)
+
+`results/coh2t/t2/c11true_valid.json`. Mean χ² at p16, at the true lag, over the 200 unplanted on-grid injections:
+
+| | mean ± SE | z vs 30 | within 3·SE | sealed prediction (80 %) | grade |
+|---|---|---|---|---|---|
+| H1 | 28.81 ± 0.57 | −2.08 | yes | 28.7 [28.4, 29.1] | HIT |
+| L1 | 29.53 ± 0.58 | −0.82 | yes | 29.6 [29.2, 29.9] | HIT |
+
+- **Gate: PASS.** P(pass) had been predicted at ≈ 0.85.
+- **Paired plant − validation** (the same 200 injections and noise; the true lag is identical in 200/200):
+  - H1 2.92 ± 0.24, L1 3.04 ± 0.23, against a predicted 3.0 ± 0.25 per detector: HIT.
+  - So the noisy pipeline recovers the planted excess in full.
+  - H1's plant shortfall came from H1's lower true-lag baseline, not from lost signal.
+- **Peak lag (reported only):** H1 28.30 (z −3.01, outside), L1 28.92 (z −1.91). This reproduces step T's C11(a)
+  H1 failure at the peak, as expected.
+- **Stated plainly:** H1's true-lag noise χ² sits 2.1 SE below 30. That is inside the bar, but a deficit of about
+  4 % may be real. Peak selection explains part of step T's C11(a) failure, not necessarily all of it.
+- **The limit stands:** the gate establishes calibration within about ±6 % per detector, nothing stronger.
+
+**Next:** §6 step 3, the K1 matched-time pilot (r = 98). It runs alone because it is the cost measurement.
