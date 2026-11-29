@@ -120,9 +120,12 @@ noise era (O3b). It is **not an O3a replication** of the tuning-set result.
 **C-C. F1 (wrong-template nulls) runs on BOTH paths** (Neon 1).
 - The full path is the less strict must-fail path, so F1 must pass on the shortcut AND on the full path, each against
   the frozen bar.
-- **An injection that fails only because gating removed it, rather than because χ² or coherence rejected it, counts
-  as a pass of the null,** i.e. as a must-fail failure. Rule: on the full path, a wrong-template injection whose span
-  holds a gate it created itself is counted as passing.
+- **Self-gating counts against the null.** A wrong-template injection that creates a gate absent from the same
+  uninjected noise, in either detector, within its scoring window, is counted as a pass of the null. It adds to
+  `passes` in passes ≤ x*.
+  - "Absent from the uninjected noise" is decided by running the same segment through the same gate detector without
+    the injection: the segment's committed noise gate list (`state/realbg/gates_<det>_<gps>.json`, or the fresh-set
+    equivalent written at step 6 from the same code), against the injected strain's gate list.
 
 **C-D. F2 decoys stay on the shortcut,** the stricter must-fail path (§2 of rev 1). The C6 amplitude rule is unchanged.
 
@@ -158,10 +161,13 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
 ### 3.1 C11 true-lag gate: plant first, then one validation (new code)
 
 - **Must-fail plant, run first.** Plant a χ² excess at the true lag: on-grid injections whose signal carries a
-  per-band amplitude perturbation sized so that the expected χ² is 2(p − 1) × 1.10 at p16.
+  per-band amplitude perturbation, **sized per injection from its own ρ_opt so that each injection's expected χ²
+  excess is 3.0** (Neon 11). The expected mean is then 30 + 3 = 33 at p16, with no dependence on a few loud
+  injections.
+  - The perturbation: band j's amplitude is scaled by (1 + a·s_j), with a fixed zero-sum sign pattern s_j = ±1
+    (alternating). a is solved from the Allen relation, excess = p·Σ_j|d_j|² = 3.0 at the injection's ρ_opt.
   - Its bar: the true-lag gate must FAIL it.
-  - **Prediction:** the planted mean is 33.0 ± 0.6, so it fails at ≥ 4·SE. The ratio planted/expected, 1.10, is
-    recorded.
+  - **Prediction:** it fails at ≥ 4·SE. The measured mean excess against the planted 3.0 is recorded.
   - If the plant is NOT caught, the gate is broken: STOP, record it, no fix within T2.
 - **Validation, once:** 200 on-grid twin injections, H1 and L1, at p16, against the bar.
   - **Prediction:** the mean is 30 within 3·SE in both detectors.
@@ -171,6 +177,9 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
 
 - **The pilot** is one realisation, 12,500 samples, run for cost and memory only. It is **not read against the
   prediction.** Its outputs are not opened for the ratio; only its timing and footprint are logged.
+- **Pilot seed, fixed now:** its own throwaway realisation index, r = 98, with lal seed 7,000,000 + 1,000·98 +
+  2·segment + detector. Realisation 99 stays reserved for the pre-check, and the gate's 8 realisations use r = 0–7.
+  **The pilot is NOT reused as one of the 8,** and its outputs are deleted after the timing is logged.
 - **Then the full 8 realisations, once.** The gate is the registered K1 at p16: clause 1 within ±15 % at 10⁻²; the
   depth ratio in [0.5, 2] at the 20-event level; Allen off-grid as committed.
   - **Prediction:** clause 1 ≈ 1.11 (the χ²-only value at p16), 80 % interval [1.03, 1.19]; P(pass) ≈ 0.75.
@@ -204,8 +213,11 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
 
 ## 4. Gates on the fresh set: all must pass, or no verdict (p16, L128)
 
-Code is pinned to the commit where each file last changed. Code new to T2 is pinned in the step log at the commit
-that runs it, before it runs.
+Code is pinned to the commit where each file last changed. **All new T2 code is frozen before the fetch** (Neon 12):
+- that is: the C11 true-lag control, the matched-time K1 (including its fresh-set driver), the V4 parity check, F1 on
+  the full path, the full-path fg scoring, and anything else step 6 runs;
+- each piece is committed and named by hash at or before the step-4 commit;
+- **nothing new is written after step 6 begins.** A bug found then is a STOP under §7, not a patch.
 
 | Gate | Bar | Code (commit) |
 |---|---|---|
@@ -217,7 +229,7 @@ that runs it, before it runs.
 | C11 must-fail (allen_fail) | mean χ² > nominal + 3·SE at p16 | as above |
 | V4 parity | ≤ 1e-6 relative to `coh2t_k2diag.py` V4 (6470eeb) on the reference injection | new; pinned at run |
 | F1 nulls | passes ≤ x*, Binomial(n, 1/1440) at 0.01 | `coh2t_reduce.evaluate_config` (3f3a60e) |
-| F1 wrong-template, BOTH paths | the same bar on each; gating-only suppression counts as a pass of the null | as above + full path (new) |
+| F1 wrong-template, BOTH paths | the same bar on each; a self-created gate in the scoring window adds to `passes` | as above + full path (new) |
 | F2 (i), (ii), (iii) | each pass fraction ≤ 2 %; (iii) also reported without v | as above |
 | P1 | median ρ̂/ρ_opt ≥ 0.90 per q stratum; ≥ 90 % of ρ_opt ≥ 15 pass the twin threshold; 11–14 band reported | as above |
 | N1 | float32/float64 match ≥ 0.9999 | `coh2t_drive.n1` (a63cb26) |
@@ -241,10 +253,16 @@ that runs it, before it runs.
 2. C11 true-lag code → plant (must fail) → validation, once. Committed.
 3. K1 matched-time code → pilot (cost only) → full 8 realisations, once. Committed. The V4 parity check is also run
    and committed here.
-4. **The commit recording 2 and 3 as passed locks p16 and fixes the injection seed (§1).** If either fails: STOP,
+4. **The commit recording 2 and 3 as passed locks p16, fixes the injection seed (§1), and names by hash every piece
+   of new T2 code that step 6 will run (§4). Nothing new is written after this point.** If either fails: STOP,
    committed as "T2 not started".
 5. Sumit's go on the fresh stage, via the Bridge (cost over 3 days).
-6. O3b fetch; the SHA-256 manifest committed. Then Y0, Y1-bg, Y1-fg, S2 and fresh K1.
+6. O3b fetch; the SHA-256 manifest committed. Then, in this order:
+   - (a) Y1-bg (stage-1 background candidates);
+   - (b) S2 on the background side: bg, the twin, F2 decoys and the Allen families;
+   - (c) the fresh matched-time K1. It needs only the twin and background side (twin candidate times and their v),
+     no foreground. Its result is committed;
+   - (d) THEN Y0, Y1-fg and S2 on the foreground side: fg on the full path, F1 on both paths, P1, and K2 as a report.
 7. **Unblinding order (Neon 8):** every non-verdict gate (K1, Allen, C11 true and peak, F1 both paths, F2, N1, P1,
    C12, V4 parity) is computed and committed BEFORE R_fresh or the §5 verdict is computed.
 8. R_fresh, the bootstrap and the verdict; then the grading of §8.
