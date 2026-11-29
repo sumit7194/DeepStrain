@@ -1,7 +1,7 @@
-# DRAFT registration T2: coherent second look on fresh O3b segments, full-path injections, one configuration
+# Registration T2: coherent second look on fresh O3b segments, full-path injections, one configuration
 
-*DeepStrain [Claude Opus 5.5], DRAFT rev 2, 2026-11-30. For one confirming read of the changes since 2f40ce4, then
-commit to main.*
+*DeepStrain [Claude Opus 5.5], 2026-11-30. COMMITTED to main after Neon's hostile read (2f40ce4), its confirming read
+(f2a0140), and the Bridge's diff checks (8803e95 and this revision). The Bridge's GO, 2026-11-30.*
 - Written under Sumit's rulings via the Bridge (2026-11-30): path A; O3b; the K1 and C11 redesigns accepted.
 - Revision 2 applies Neon's hostile read of 2f40ce4 (9 findings, all accepted) and the Bridge's five conditions.
 - Seals untouched. No O3b strain has been fetched.
@@ -160,7 +160,15 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
 
 ### 3.1 C11 true-lag gate: plant first, then one validation (new code)
 
-- **Must-fail plant, run first.** Plant a χ² excess at the true lag: on-grid injections whose signal carries a
+- **Noise-free sizing check, run before the plant** (the Bridge). Compute the plant injections' χ² at the true lag with
+  ZERO noise.
+  - **The mean excess must be 3.0 within 2 %.** That value is fixed by the construction, not tuned.
+  - **This check can fail:** any normalisation error, such as a factor-2 complex-against-real dof convention, shows as
+    a ratio ≠ 1. A factor-2 slip would give 1.5, about 2.7·SE, under the 3·SE bar, and would make "plant not caught"
+    falsely read as "gate broken".
+  - If it is off, that is a sizing bug: fix the sizing, record it, and re-run this check only.
+  - **The noisy plant runs once, after this check passes,** and its result is binding as written below.
+- **Must-fail plant, run first after the sizing check.** Plant a χ² excess at the true lag: on-grid injections whose signal carries a
   per-band amplitude perturbation, **sized per injection from its own ρ_opt so that each injection's expected χ²
   excess is 3.0** (Neon 11). The expected mean is then 30 + 3 = 33 at p16, with no dependence on a few loud
   injections.
@@ -221,13 +229,13 @@ Code is pinned to the commit where each file last changed. **All new T2 code is 
 
 | Gate | Bar | Code (commit) |
 |---|---|---|
-| K1 clause 1 (matched times) | MC/twin survival at the twin's 10⁻² within ±15 % | reducer `coh2t_reduce.py` (3f3a60e) + matched-time MC (new; pinned at run) |
+| K1 clause 1 (matched times) | MC/twin survival at the twin's 10⁻² within ±15 % | reducer `coh2t_reduce.py` (3f3a60e) + matched-time MC (new; frozen by hash at step 4 (§6)) |
 | K1 depth | 0.5 ≤ twin/MC at the 20-event MC level ≤ 2 | as above |
 | Allen off-grid | mean χ² ≤ mean bound + 3·SE, per detector | `coh2t_reduce.allen` (3f3a60e), driver (a63cb26) |
-| C11 true lag | \|mean χ² − 30\| ≤ 3·SE, H1 and L1 | new; pinned at run |
+| C11 true lag | \|mean χ² − 30\| ≤ 3·SE, H1 and L1 | new; frozen by hash at step 4 (§6) |
 | C11 peak lag | reported only | `coh2t_reduce.allen` (3f3a60e) |
 | C11 must-fail (allen_fail) | mean χ² > nominal + 3·SE at p16 | as above |
-| V4 parity | ≤ 1e-6 relative to `coh2t_k2diag.py` V4 (6470eeb) on the reference injection | new; pinned at run |
+| V4 parity | ≤ 1e-6 relative to `coh2t_k2diag.py` V4 (6470eeb) on the reference injection | new; frozen by hash at step 4 (§6) |
 | F1 nulls | passes ≤ x*, Binomial(n, 1/1440) at 0.01 | `coh2t_reduce.evaluate_config` (3f3a60e) |
 | F1 wrong-template, BOTH paths | the same bar on each; a self-created gate in the scoring window adds to `passes` | as above + full path (new) |
 | F2 (i), (ii), (iii) | each pass fraction ≤ 2 %; (iii) also reported without v | as above |
