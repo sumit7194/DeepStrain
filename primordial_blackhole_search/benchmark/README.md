@@ -3,7 +3,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24399602.svg)](https://doi.org/10.5281/zenodo.24399602)
 
 Release `longchirp-v1.0.1`: DOI [10.5281/zenodo.24623628](https://doi.org/10.5281/zenodo.24623628) (this version). `longchirp-v1.0.0`: [10.5281/zenodo.24399603](https://doi.org/10.5281/zenodo.24399603).
-[10.5281/zenodo.24399602](https://doi.org/10.5281/zenodo.24399602) resolves to the latest version. Preprint describing the benchmark: [10.5281/zenodo.24623652](https://doi.org/10.5281/zenodo.24623652).
+[10.5281/zenodo.24399602](https://doi.org/10.5281/zenodo.24399602) resolves to the latest version. Preprint describing the benchmark: [10.5281/zenodo.24623651](https://doi.org/10.5281/zenodo.24623651) (all versions; v2 [10.5281/zenodo.24659594](https://doi.org/10.5281/zenodo.24659594), v1 [10.5281/zenodo.24623652](https://doi.org/10.5281/zenodo.24623652)).
 What changed in v1.0.1: [below](#changes-in-v101).
 
 **In one line:** a fixed set of real LIGO O3a data with known simulated signals hidden in it, a fixed way of

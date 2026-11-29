@@ -31,8 +31,14 @@ identifiers:
     value: "10.5281/zenodo.24399602"
     description: "All versions (resolves to the latest)"
   - type: doi
+    value: "10.5281/zenodo.24623651"
+    description: "Preprint, all versions: LongChirp, an AI-assisted benchmark for searches of minutes-long subsolar-mass inspirals in real LIGO noise"
+  - type: doi
+    value: "10.5281/zenodo.24659594"
+    description: "Preprint, version 2 (bibliography-only update)"
+  - type: doi
     value: "10.5281/zenodo.24623652"
-    description: "Preprint: LongChirp, an AI-assisted benchmark for searches of minutes-long subsolar-mass inspirals in real LIGO noise"
+    description: "Preprint, version 1"
 date-released: "2026-11-28"
 type: software
 repository-code: "https://github.com/sumit7194/DeepStrain"

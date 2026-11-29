@@ -144,3 +144,29 @@ gave 0.25 (log score −1.386).
 
 **Summary.** The blind predictor hit R_tune and scored G0 far better: Brier 0.014 against 0.123. The registration's
 own prediction missed R_tune badly, in the pessimistic direction.
+
+### 4.6 Correction (2026-11-30, the Bridge's ruling): K1 at p16 is graded by the registration's own wording
+
+The registered K1 clause (`stepT_registration.md` §5 at d4c3ca4), quoted:
+> **K1, Gaussian-twin Monte Carlo of the real grid.** The same refiner on PSD-drawn twin noise at the same 39,321
+> candidate times. The per-candidate-maximum survival must match an independent Monte Carlo through the same grids:
+> ±15% at survival 10⁻², and within a factor of 2 at the deepest populated level. Off-grid twin injections: the mean
+> χ² must stay at or below Allen's mismatch bound.
+
+- C11's on-grid control (a) is not in this text. It was added later, in clarification C11.
+- **By the registration's wording, K1 at p16 PASSES:** clause 1 is 1.147, inside ±15 %; the depth ratio is 0.986; the
+  off-grid Allen check passes.
+- **C11(a) is reported separately: FAIL at H1 p16** (mean χ² 28.30 against the noise mean 30).
+- §4.3's FAIL reading is withdrawn as the primary grade and kept as the alternative.
+
+**Per-configuration Brier scores (Fable, 12 gates), under both readings:**
+
+| Reading | p4 | p8 | p16 | Mean over 3 |
+|---|---|---|---|---|
+| **Primary: registered wording (K1 at p16 = pass)** | 0.0837 | 0.0837 | 0.1003 | **0.0892** |
+| Alternative: C11(a) counted inside K1 (K1 at p16 = fail) | 0.0837 | 0.0837 | 0.0837 | 0.0837 |
+
+- K1's own Brier: 0.16 / 0.16 / 0.36 (mean 0.2267) primary, or 0.16 at each p in the alternative.
+- Every other gate has the same outcome at all three p, so its Brier is the same per configuration.
+- **Recorded plainly:** Fable's blind R_tune of 1.76 [1.20, 1.87] contains the measured 1.826. It was sealed three
+  days before the number existed (b13b4f8, 2026-11-26 04:03 IST).
