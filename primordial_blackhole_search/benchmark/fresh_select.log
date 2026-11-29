@@ -1,0 +1,30 @@
+{
+ "n_eligible_before_exclusion": 596,
+ "n_after": 1,
+ "removed_by_source": {
+  "benchmark_test": 24,
+  "benchmark_dev": 0,
+  "data_manifest": 0,
+  "N5_triple_segs": 0,
+  "device_stream_pool": 595,
+  "buildC_recomputed": 0
+ },
+ "used_in_window": {
+  "benchmark_test": 24,
+  "benchmark_dev": 0,
+  "data_manifest": 0,
+  "N5_triple_segs": 0,
+  "device_stream_pool": 813,
+  "buildC_recomputed": 0
+ },
+ "keep": [
+  1253326848
+ ]
+}
+Traceback (most recent call last):
+  File "/Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_select.py", line 70, in <module>
+    main()
+  File "/Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_select.py", line 55, in main
+    assert len(keep) >= N, f"only {len(keep)} eligible; the backwards extension is not implemented: STOP"
+           ^^^^^^^^^^^^^^
+AssertionError: only 1 eligible; the backwards extension is not implemented: STOP
