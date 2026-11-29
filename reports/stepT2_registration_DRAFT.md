@@ -66,7 +66,48 @@ segments. No number in it comes from data not already reported. Seals untouched 
 - No statistic of it is computed until §3's diagnoses and settings are committed.
 - **Fresh injections:** the frozen generator and distribution, seed **20261127**.
 
-**The 24 GPS:** filled in below by the selection run, with its script and log committed alongside (step 1a of §6).
+**The 24 GPS (drawn 2026-11-30 00:23 IST from metadata only; no strain fetched).**
+- Inputs: `benchmark/fresh_select_o3b.py`, which reuses the repo-use lists of `fresh_select.py`. Log:
+  `benchmark/fresh_select_o3b.log`. Manifest: `benchmark/fresh_manifest_o3b.json`.
+- O3b run segment from GWOSC: [1256655618, 1269363618]; 42 GWTC-3 confident and
+  marginal events in it.
+- **1552 eligible files; 1551 after repo exclusion.**
+  - Every O3a list removes 0.
+  - The one file removed is adjacent, within 4096 s, to a ringdown-read event (GW200129 at 1264316116.4, or GW200224
+    at 1266618172.4). Overlap is the convention, and the files containing the events are excluded by the event rule,
+    as asserted.
+- The 24 below are evenly spaced over those 1551.
+
+| # | GPS (start of a 4096-s file) |
+|---|---|
+| 1 | 1256665088 |
+| 2 | 1257435136 |
+| 3 | 1258115072 |
+| 4 | 1258643456 |
+| 5 | 1259163648 |
+| 6 | 1259843584 |
+| 7 | 1260326912 |
+| 8 | 1260945408 |
+| 9 | 1261449216 |
+| 10 | 1261801472 |
+| 11 | 1262358528 |
+| 12 | 1263087616 |
+| 13 | 1263820800 |
+| 14 | 1264361472 |
+| 15 | 1264832512 |
+| 16 | 1265418240 |
+| 17 | 1266020352 |
+| 18 | 1266499584 |
+| 19 | 1267007488 |
+| 20 | 1267421184 |
+| 21 | 1267871744 |
+| 22 | 1268391936 |
+| 23 | 1268875264 |
+| 24 | 1269358592 |
+
+**Reproduce:** `python benchmark/fresh_select_o3b.py` (write-once; delete the manifest to redraw). It needs GWOSC
+metadata and the repo-use files: `data/triple_segs.json` is untracked, and its 4 GPS (O3a) are recorded in
+`fresh_select.log`'s source counts.
 
 ## 2. Method changes from the frozen plan
 
