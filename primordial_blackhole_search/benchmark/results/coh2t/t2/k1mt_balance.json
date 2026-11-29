@@ -1,0 +1,36 @@
+{
+ "n_twin_valid": 35482,
+ "n_picks_pooled": 100000,
+ "H1": {
+  "median_ratio": 0.9971533467211845,
+  "p99_ratio": 0.11674324393454548,
+  "pool_median": 1.013793509970654,
+  "pool_p99": 23.83237666892844,
+  "pick_median": 1.0109075913514542,
+  "pick_p99": 2.7822689630006834
+ },
+ "L1": {
+  "median_ratio": 0.9993774372777678,
+  "p99_ratio": 0.09757180321271544,
+  "pool_median": 1.014789054168061,
+  "pool_p99": 20.737375361390704,
+  "pick_median": 1.0141572843320068,
+  "pick_p99": 2.0233831079098277
+ },
+ "mc_tercile_share": {
+  "pool": [
+   0.3331,
+   0.3332,
+   0.3337
+  ],
+  "picks": [
+   0.428,
+   0.4158,
+   0.1562
+  ],
+  "max_abs_diff": 0.17744213854912352
+ },
+ "slide_k_share_max_abs_diff": 0.003312294120962747,
+ "bar": "|median ratio - 1| <= 0.005 and |p99 ratio - 1| <= 0.02, pooled, per detector",
+ "passed": false
+}

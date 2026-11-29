@@ -39,6 +39,26 @@ def plan_path(r):
     return STATE / f"plan_r{r}.json"
 
 
+def pick(r, n_target=None, twins=None):
+    """The matched-time picker: realisation r's twin candidates in seeded random order, greedily kept unless they
+    share a 4-s window (C10's rule) with an earlier pick in the same H1 or L1 series. n_target None = capacity."""
+    if twins is None:
+        twins = [c for c in D.load_plan()["candidates"] if c["kind"] == "twin" and c["valid"]]
+    rng = np.random.default_rng([D.SEED, 23, int(r)])
+    w = int(D.SLOT_S * D.FS) // 2
+    usedH, usedL, picks = {}, {}, []
+    for idx in rng.permutation(len(twins)):
+        t = twins[int(idx)]
+        hh, ll = usedH.setdefault(t["i"], []), usedL.setdefault(t["iL"], [])
+        if any(abs(t["i_c"] - x) < 2 * w for x in hh) or any(abs(t["i_c"] - x) < 2 * w for x in ll):
+            continue
+        hh.append(t["i_c"]); ll.append(t["i_c"])
+        picks.append(t)
+        if n_target is not None and len(picks) == n_target:
+            break
+    return picks
+
+
 def make_plan(r):
     r = int(r)
     out = plan_path(r)

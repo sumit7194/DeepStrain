@@ -1,0 +1,22 @@
+{
+ "H1": {
+  "n": 35482,
+  "distinct_times": 21641,
+  "max_in_4s_window": 96,
+  "n_clusters": 5662,
+  "cluster_size_p50": 2.0,
+  "p99": 120.17000000000098,
+  "max": 261,
+  "frac_candidates_in_clusters_ge10": 0.6228228397497323
+ },
+ "L1": {
+  "n": 35482,
+  "distinct_times": 35366,
+  "max_in_4s_window": 96,
+  "n_clusters": 5039,
+  "cluster_size_p50": 2.0,
+  "p99": 151.23999999999978,
+  "max": 555,
+  "frac_candidates_in_clusters_ge10": 0.6431148187813539
+ }
+}
