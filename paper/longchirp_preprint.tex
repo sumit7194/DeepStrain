@@ -226,8 +226,9 @@ the committed file, byte for byte.
 check, which shows 1.08\,GB between the two paths.
 
 \section{Reproducibility}
-Environment of the published numbers: macOS 27.2 on arm64 with the Apple GPU, Python 3.12.13, numpy 2.4.6, scipy
-1.17.1, torch 2.12.0, PyCBC 2.10.0 \cite{pycbc_soft}, gwpy 4.0.1, LAL 7.7.1; the exact package set is
+Environment of the published numbers: macOS 27.2 on arm64 with the Apple GPU, Python 3.12.13, numpy 2.4.6
+\cite{numpy}, scipy 1.17.1 \cite{scipy}, torch 2.12.0 \cite{pytorch2}, PyCBC 2.10.0 \cite{pycbc_soft}, gwpy 4.0.1 \cite{gwpy},
+LAL 7.7.1 \cite{lalsuite}; the exact package set is
 \texttt{primordial\_blackhole\_search/requirements-lock.txt}. From a clean checkout of tag \texttt{longchirp-v1.0.1}
 \cite{deepstrain101} (results identical to v1.0.0): build the environment, fetch the data (about 8.3\,GB downloaded one
 file at a time, about 4.1\,GB kept), then run \texttt{golden\_evaluate.py}, \texttt{golden\_injection.py} and
@@ -298,5 +299,14 @@ Class. Quantum Grav. 33, 215004 (2016), \href{https://doi.org/10.1088/0264-9381/
 \bibitem{pycbc_soft} A. Nitz et al., PyCBC (software), Zenodo, \href{https://doi.org/10.5281/zenodo.596388}{doi:10.5281/zenodo.596388}
 (version 2.10.0 used here).
 \bibitem{lalsuite} LIGO Scientific Collaboration, LIGO Algorithm Library (LALSuite), \href{https://doi.org/10.7935/GT1W-FZ16}{doi:10.7935/GT1W-FZ16}.
+\bibitem{numpy} C. R. Harris et al., Array programming with NumPy, Nature 585, 357 (2020),
+\href{https://doi.org/10.1038/s41586-020-2649-2}{doi:10.1038/s41586-020-2649-2}.
+\bibitem{scipy} P. Virtanen et al., SciPy 1.0: fundamental algorithms for scientific computing in Python, Nat. Methods
+17, 261 (2020), \href{https://doi.org/10.1038/s41592-019-0686-2}{doi:10.1038/s41592-019-0686-2}.
+\bibitem{pytorch2} J. Ansel et al., PyTorch 2: faster machine learning through dynamic Python bytecode transformation
+and graph compilation, in Proc. ASPLOS '24, 929 (2024), \href{https://doi.org/10.1145/3620665.3640366}{doi:10.1145/3620665.3640366}.
+\bibitem{gwpy} D. M. Macleod et al., GWpy: a Python package for gravitational-wave astrophysics, SoftwareX 13, 100657
+(2021), \href{https://doi.org/10.1016/j.softx.2021.100657}{doi:10.1016/j.softx.2021.100657}; software
+\href{https://doi.org/10.5281/zenodo.597016}{doi:10.5281/zenodo.597016} (version 4.0.1 used here).
 \end{thebibliography}
 \end{document}
