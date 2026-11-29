@@ -226,6 +226,7 @@ the committed file, byte for byte.
 check, which shows 1.08\,GB between the two paths.
 
 \section{Reproducibility}
+\begin{sloppypar}
 Environment of the published numbers: macOS 27.2 on arm64 with the Apple GPU, Python 3.12.13, numpy 2.4.6
 \cite{numpy}, scipy 1.17.1 \cite{scipy}, torch 2.12.0 \cite{pytorch2}, PyCBC 2.10.0 \cite{pycbc_soft}, gwpy 4.0.1 \cite{gwpy},
 LAL 7.7.1 \cite{lalsuite}; the exact package set is
@@ -236,6 +237,7 @@ file at a time, about 4.1\,GB kept), then run \texttt{golden\_evaluate.py}, \tex
 committed; Y1's is regenerated from the committed per-segment maxima. Recorded run times: Y1 background 28.3\,h
 (3,235 templates over 24 segments), Y1 foreground about 4.5\,h. A claim-by-claim guide with expected outputs is in
 \texttt{paper/REFEREE\_GUIDE.md}.
+\end{sloppypar}
 
 \section{AI assistance}
 This work was done by one independent author with substantial help from Anthropic's Claude models (several
