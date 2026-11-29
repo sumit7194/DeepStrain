@@ -63,3 +63,84 @@ Both must print the sha256 values above. Then grade:
 - **Configuration:** log score.
 
 Environment: Mac (macOS 27.2, arm64) · git metadata and shasum only, no computation · git d01cb8d + merge of b38c5bc
+
+## 4. Grading (2026-11-30, after G0 was recorded NOT PASSED, clause 2, at L128; the Bridge confirmed the order)
+
+**Seal checks, re-run 2026-11-30.** All three hashes match the ledger:
+- Fable's blob sha256 `0f78841d…98eb7`;
+- the registration §7 slice `7b9690d0…1de78`;
+- the whole registration `2fb6b8d4…7670b`.
+Fable's file was opened for the first time after these checks.
+
+**What was measured** (`results/coh2t/evaluate.json`, `stepT_runnotes.md` 2026-11-29/30):
+- **R_tune = 1.826**, identical at every L128 p. The same 207 of 218 caught injections pass stage 2.
+- **G0 = NOT PASSED** (clause 2). Only L128 was evaluated; L384 was not run, by Sumit's ruling.
+- **No configuration was chosen.** The registered §4 rule ("maximise R subject to the gates") selects none, because no
+  L128 configuration passes every §5 gate. evaluate.json's `chosen: 128` came from my code error (its gates_passed
+  omits K2 and C11), so it is not the registered choice.
+
+### 4.1 R_tune
+
+| Predictor | Point | 80 % interval | Grade | \|point − measured\| | Direction |
+|---|---|---|---|---|---|
+| Fable (blind) | 1.76 | [1.20, 1.87] | **HIT** | 0.066 | slightly low |
+| DeepStrain (§7) | 1.12 | [0.85, 1.40] | **MISS** | 0.706 | far too low |
+
+DeepStrain's §7 reasoning, that grid mismatch, the χ² and v penalties and the residual real-noise tail "should take
+most of" the 1.89× idealised ceiling, was wrong. The registered statistic kept 97 % of the ceiling (1.826 of 1.89).
+
+### 4.2 G0 and clause 1 (Brier; outcome: G0 = 0, clause 1 = 1)
+
+| Predictor | P(G0) | Brier (G0) | P(clause 1) | Brier (clause 1) |
+|---|---|---|---|---|
+| Fable | 0.12 | **0.0144** | 0.80 | 0.0400 |
+| DeepStrain | 0.35 | **0.1225** | — (no prediction) | — |
+
+### 4.3 Per-gate (Fable only; DeepStrain made no per-gate prediction, so its entries are "no prediction", not misses)
+
+The brief grades "the gate's outcome for the chosen configuration", and no configuration was chosen. **My resolution,
+stated so it can be checked:** grade each gate on the three evaluated L128 configurations and average the Brier score
+over them. Where all three agree, this equals grading any one of them.
+
+| Gate | Fable P(pass) | Outcome p4 / p8 / p16 | Brier (mean over 3) |
+|---|---|---|---|
+| S0 | 1.00 | pass / pass / pass | 0.0000 |
+| K1 (twin vs MC, and off-grid χ²) | 0.40 | fail / fail / fail* | 0.1600 |
+| K2 | 0.85 | fail / fail / fail | 0.7225 |
+| N1 | 0.98 | pass (one test) | 0.0004 |
+| F1 nulls | 0.97 | pass / pass / pass | 0.0009 |
+| F1 wrong-template | 0.93 | pass / pass / pass (p4 at x* = 2) | 0.0049 |
+| F2 (i) | 0.95 | pass / pass / pass | 0.0025 |
+| F2 (ii) | 0.88 | pass / pass / pass | 0.0144 |
+| F2 (iii) | 0.84 | pass / pass / pass | 0.0256 |
+| P1 per-q median | 0.78 | pass / pass / pass | 0.0484 |
+| P1 ≥ 90 % of ρ_opt ≥ 15 | 0.88 | pass / pass / pass | 0.0144 |
+| G0 clause 3 (cost) | 0.90 | pass (≈ 29 h, measured) | 0.0100 |
+| **Mean over 12** | | | **0.0837** |
+
+\* **K1 at p16:**
+- Clause 1 passes (1.147) and the depth and off-grid clauses pass, but C11 control (a), the registered on-grid control
+  of K1's off-grid clause, fails at H1 p16. I count K1 at p16 as FAIL.
+- If it is counted as pass instead, K1's Brier is 0.2267 and the mean is 0.0892.
+- K2 is Fable's one large miss (0.85 against fail). Fable named "the injection placed on a gated glitch" as the risk;
+  the measured cause is v and PSD self-inflation on loud signals.
+
+### 4.4 Configuration (log score): NOT EVALUATED
+
+No configuration was chosen. For information only, the code's erroneous `chosen` would be L128 p16, to which Fable
+gave 0.25 (log score −1.386).
+
+### 4.5 Fable's supporting numbers (not graded; recorded as the brief asked)
+
+| Quantity | Fable | Measured at L128 |
+|---|---|---|
+| Real 1/day threshold on ρ̂_net | 8.2 [7.3, 11] | 8.51 / 8.26 / 7.90 (p4/8/16) — in range |
+| Gaussian-twin 1/day threshold | 7.2 [6.9, 7.6] | 7.97 / 7.81 / 7.65 — above range |
+| Real / twin ratio | 1.12 [1.0, 1.5] | 1.067 / 1.058 / 1.032 — in range, low end |
+| Median ρ̂/ρ_opt | 0.89 / 0.92 / 0.95 | q<0.5: 0.941 / 0.930 / 0.951; q≥0.5: 0.907 / 0.910 / 0.938 |
+| Caught lost to anything but threshold | 3–10 % | 11 of 218 = 5.0 % fail stage 2 at every p — in range |
+| K1 twin / ideal white-noise MC at 1e-2 | 1.15–1.30 | not measured (our MC is the FIR generator; MC/twin = 1.33 / 1.31 / 1.15) |
+| Plain-ρ ablation R | < 0.3 | not computed |
+
+**Summary.** The blind predictor hit R_tune and scored G0 far better: Brier 0.014 against 0.123. The registration's
+own prediction missed R_tune badly, in the pessimistic direction.
