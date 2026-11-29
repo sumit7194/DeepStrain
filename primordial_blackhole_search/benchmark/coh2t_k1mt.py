@@ -1,15 +1,24 @@
-"""T2 §3.2 (reports/stepT2_registration.md): the K1 Monte Carlo at MATCHED times (post-result redesign C-F).
-Everything is the registered K1-(A) of C10/C21/C22 (FIR generator via coh2t_drive.k1gen_all, the driver's own run()
-loop, C12 gate with float64 arbitration, 12,500 samples per realisation, independent maxima), except that each sample
-takes a TWIN candidate's own (box, k, H1 segment i, L1 segment iL, i_c) instead of a random slot, so both sides read
-the real data's v at the same distribution of times. Twin candidates are drawn per realisation with seed family
-[SEED, 23, r]; within a realisation no two samples share a +-SLOT_S/2 window in the same H1 series or the same L1
-series (C10's independence rule). Outputs go to results/coh2t/t2/k1mt[_pilot]/, never over step T's record.
+"""T2 §3.2 (reports/stepT2_registration.md, erratum 2): the K1 Monte Carlo with "v by ASSIGNMENT" (F4, the Bridge's
+ruling 2026-11-30; it replaces the infeasible matched-time design, whose records stay in t2_checks/ and
+results/coh2t/t2/k1mt_{capacity,balance,cluster}.json).
 
-  python benchmark/coh2t_k1mt.py plan <r>            # the matched-time sample of realisation r (write-once)
-  python benchmark/coh2t_k1mt.py loop <r>            # run it in sub-runs of 50 boxes (memory recycle), resumable
-  python benchmark/coh2t_k1mt.py pilotclean          # after the pilot (r = 98): log its cost, delete its outputs
-  python benchmark/coh2t_k1mt.py gate                # reduce r = 0..7 and evaluate the registered K1 at p = 16
+Sampling is step T's registered K1-(A) of C10/C21/C22: FIR noise per (realisation, segment, detector), each sample
+at a random independent 4-s slot of its own (box, H1 segment i, L1 segment iL) -- run through the driver's own run()
+(C12 gate with float64 arbitration). Two changes only:
+  * balanced assignment: the 100,000 samples cycle through a seeded permutation of the 35,482 valid twin candidates
+    (family [SEED, 24]), so each twin is used floor or ceil(100,000 / 35,482) times; each sample takes its twin's box,
+    k, i, iL;
+  * v by assignment: in the reduction, each sample's v is read at ITS twin's time (the sample's anchor times shifted
+    by twin_i_c - i_c), not at its own random slot. The noise stays independent of the twin's.
+Slots: family [SEED, 25, r]; C10's rule (no two samples of a realisation share a 4-s slot in the same H1 or L1 series);
+every exhaustion is counted and logged. Gate realisations r = 10..17 (8 x 12,500), pilot r = 98 (own permutation
+[SEED, 24, 98], thrown away), pre-check r = 99 reserved.
+
+  python benchmark/coh2t_k1mt.py balance        # F4 balance check + its must-fail plant (C10 v at own slot); no noise
+  python benchmark/coh2t_k1mt.py plan <r>        # realisation r's samples (write-once)
+  python benchmark/coh2t_k1mt.py loop <r>        # run it in sub-runs of 50 boxes (memory recycle), resumable
+  python benchmark/coh2t_k1mt.py pilotclean      # after the pilot: log its cost, delete its outputs unread
+  python benchmark/coh2t_k1mt.py gate            # reduce r = 10..17, evaluate the registered K1 at p = 16 (once)
 """
 import glob
 import json
@@ -24,11 +33,14 @@ import numpy as np
 import coh2t_drive as D
 
 L_MAX, P_GATE, PILOT_R = 128, 16, 98
-GATE_R = (10, 11, 12, 13, 14, 15, 16, 17)       # T2 §3.2 erratum (the Bridge 2026-11-30): fresh FIR realisations
+GATE_R = (10, 11, 12, 13, 14, 15, 16, 17)       # T2 §3.2 erratum 1 (the Bridge 2026-11-30): fresh FIR realisations
+PER_R = D.N_MC // D.N_REAL                      # 12,500
 assert len(GATE_R) == D.N_REAL and not set(GATE_R) & (set(range(8)) | {98, 99}), "gate realisations must be fresh"
 assert PILOT_R not in GATE_R and PILOT_R != 99
+assert not {(2, 24), (3, 24), (3, 25)} & D.SEED_FAMILIES, "new seed families collide with a registered family"
 T2 = D.OUT / "t2"
 STATE = D.STATE / "k1mt"
+BAL_MED, BAL_P99 = 0.005, 0.02                  # the Bridge's balance bar (pooled, per detector)
 
 
 def outdir(r):
@@ -39,24 +51,37 @@ def plan_path(r):
     return STATE / f"plan_r{r}.json"
 
 
-def pick(r, n_target=None, twins=None):
-    """The matched-time picker: realisation r's twin candidates in seeded random order, greedily kept unless they
-    share a 4-s window (C10's rule) with an earlier pick in the same H1 or L1 series. n_target None = capacity."""
-    if twins is None:
-        twins = [c for c in D.load_plan()["candidates"] if c["kind"] == "twin" and c["valid"]]
-    rng = np.random.default_rng([D.SEED, 23, int(r)])
-    w = int(D.SLOT_S * D.FS) // 2
-    usedH, usedL, picks = {}, {}, []
-    for idx in rng.permutation(len(twins)):
-        t = twins[int(idx)]
-        hh, ll = usedH.setdefault(t["i"], []), usedL.setdefault(t["iL"], [])
-        if any(abs(t["i_c"] - x) < 2 * w for x in hh) or any(abs(t["i_c"] - x) < 2 * w for x in ll):
+def twins_all():
+    return [c for c in D.load_plan()["candidates"] if c["kind"] == "twin" and c["valid"]]
+
+
+def assignment(r, twins):
+    """The twins assigned to realisation r's 12,500 samples, in sample order."""
+    if r == PILOT_R:
+        perm = np.random.default_rng([D.SEED, 24, PILOT_R]).permutation(len(twins))
+        return [twins[int(perm[s % len(twins)])] for s in range(PER_R)]
+    perm = np.random.default_rng([D.SEED, 24]).permutation(len(twins))
+    k = GATE_R.index(r)
+    return [twins[int(perm[s % len(twins)])] for s in range(k * PER_R, (k + 1) * PER_R)]
+
+
+def build(r, twins):
+    slots = np.arange(D.EDGE_LO + int(D.SLOT_S * D.FS) // 2, D.EDGE_HI - int(D.SLOT_S * D.FS) // 2, int(D.SLOT_S * D.FS))
+    rng = np.random.default_rng([D.SEED, 25, int(r)])
+    usedH = np.zeros((24, len(slots)), bool)
+    usedL = np.zeros((24, len(slots)), bool)
+    picks, exhausted = [], []
+    for s, t in enumerate(assignment(r, twins)):
+        free = np.where(~usedH[t["i"]] & ~usedL[t["iL"]])[0]
+        if not len(free):
+            exhausted.append(dict(sample=s, i=t["i"], iL=t["iL"]))
             continue
-        hh.append(t["i_c"]); ll.append(t["i_c"])
-        picks.append(t)
-        if n_target is not None and len(picks) == n_target:
-            break
-    return picks
+        j = int(free[rng.integers(len(free))])
+        usedH[t["i"], j] = usedL[t["iL"], j] = True
+        picks.append(dict(kind="k1mc", k=t["k"], i=t["i"], iL=t["iL"], tid=t["tid"], y1=None, i_c=int(slots[j]),
+                          real=int(r), valid=True, n=10_000_000 + int(r) * 100_000 + s, twin_n=t["n"],
+                          twin_i_c=int(t["i_c"])))
+    return picks, exhausted
 
 
 def make_plan(r):
@@ -64,29 +89,86 @@ def make_plan(r):
     out = plan_path(r)
     if out.exists():
         return json.loads(out.read_text())
-    assert (2, 23) not in D.SEED_FAMILIES, "seed family 23 collides with a registered family"
-    pl = D.load_plan()
-    twins = [c for c in pl["candidates"] if c["kind"] == "twin" and c["valid"]]
-    rng = np.random.default_rng([D.SEED, 23, r])
-    w = int(D.SLOT_S * D.FS) // 2
-    usedH, usedL, picks = {}, {}, []
-    order = rng.permutation(len(twins))
-    for idx in order:
-        t = twins[int(idx)]
-        hh, ll = usedH.setdefault(t["i"], []), usedL.setdefault(t["iL"], [])
-        if any(abs(t["i_c"] - x) < 2 * w for x in hh) or any(abs(t["i_c"] - x) < 2 * w for x in ll):
-            continue
-        hh.append(t["i_c"]); ll.append(t["i_c"])
-        picks.append(dict(kind="k1mc", k=t["k"], i=t["i"], iL=t["iL"], tid=t["tid"], y1=None, i_c=int(t["i_c"]),
-                          real=r, valid=True, n=10_000_000 + r * 100_000 + len(picks), twin_n=t["n"]))
-        if len(picks) == D.N_MC // D.N_REAL:
-            break
-    assert len(picks) == D.N_MC // D.N_REAL, f"only {len(picks)} non-overlapping twin times for realisation {r}"
-    res = dict(r=r, n=len(picks), seed=[D.SEED, 23, r], boxes=sorted({c["tid"] for c in picks}), candidates=picks)
+    picks, exh = build(r, twins_all())
+    assert not exh, f"realisation {r}: {len(exh)} samples found no free slot, e.g. {exh[:3]}: STOP and report"
+    res = dict(r=r, n=len(picks), seeds=dict(assignment=[D.SEED, 24] if r != PILOT_R else [D.SEED, 24, PILOT_R],
+                                             slots=[D.SEED, 25, r]),
+               exhausted=0, boxes=sorted({c["tid"] for c in picks}), candidates=picks)
     STATE.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res))
-    D.log(f"k1mt plan r{r}: {len(picks)} matched-time samples over {len(res['boxes'])} boxes")
+    D.log(f"k1mt plan r{r}: {len(picks)} samples over {len(res['boxes'])} boxes, 0 slot exhaustions")
     return res
+
+
+def v_lookup():
+    from pycbc.psd.variation import find_trigger_value
+    from pycbc.types import TimeSeries
+    segs = D.segments()
+    vc = {}
+
+    def v_at(det, si, t):
+        gps = segs[si]
+        if (det, gps) not in vc:
+            z = np.load(D.STATE / "v" / f"v_{det}_{gps}.npz")
+            vc[(det, gps)] = TimeSeries(z["values"], delta_t=float(z["delta_t"]), epoch=float(z["start"]))
+        t = np.asarray(t, float)
+        v = np.atleast_1d(find_trigger_value(vc[(det, gps)], ((t - gps) * D.FS).ravel(), float(gps), D.FS)).reshape(t.shape)
+        assert np.isfinite(v).all(), "non-finite v"
+        return v
+    return segs, v_at
+
+
+def balance():
+    """F4's balance check (no noise, no K1 number): v at the ASSIGNED twin times of r = 10..17's samples against the
+    full twin pool; must-fail plant: the same samples' v at their OWN random slots (step T's C10 reading)."""
+    twins = twins_all()
+    segs, v_at = v_lookup()
+    samples, exh = [], 0
+    for r in GATE_R:
+        p, e = build(r, twins)
+        samples += p
+        exh += len(e)
+    counts = np.bincount([s["twin_n"] for s in samples], minlength=max(c["n"] for c in twins) + 1)
+    used = counts[[c["n"] for c in twins]]
+
+    def vv(cs, det, tkey):
+        key = "i" if det == "H1" else "iL"
+        out = np.empty(len(cs))
+        by = {}
+        for j, c in enumerate(cs):
+            by.setdefault(c[key], []).append(j)
+        for si, js in by.items():
+            out[js] = v_at(det, si, np.array([segs[si] + cs[j][tkey] / D.FS for j in js]))
+        return out
+    res = dict(n_twin_valid=len(twins), n_samples=len(samples), slot_exhaustions=exh,
+               twin_use_min=int(used.min()), twin_use_max=int(used.max()), bar=dict(median=BAL_MED, p99=BAL_P99))
+    ok_f4, ok_plant = True, True
+    for det in ("H1", "L1"):
+        pool = vv(twins, det, "i_c")
+        f4 = vv(samples, det, "twin_i_c")
+        own = vv(samples, det, "i_c")
+        for lab, x in (("F4_assigned", f4), ("plant_C10_own_slot", own)):
+            med = float(np.median(x) / np.median(pool))
+            p99 = float(np.quantile(x, 0.99) / np.quantile(pool, 0.99))
+            ok = bool(abs(med - 1) <= BAL_MED and abs(p99 - 1) <= BAL_P99)
+            res[f"{det}_{lab}"] = dict(median_ratio=med, p99_ratio=p99, within_bar=ok)
+            if lab == "F4_assigned":
+                ok_f4 &= ok
+            else:
+                ok_plant &= ok
+    mcs = np.array(D.load_plan()["mcs"])
+    t1, t2 = np.quantile(mcs[[c["tid"] for c in twins]], [1 / 3, 2 / 3])
+
+    def terc(cs):
+        m = mcs[[c["tid"] for c in cs]]
+        return [float(np.mean(m < t1)), float(np.mean((m >= t1) & (m < t2))), float(np.mean(m >= t2))]
+    res["mc_tercile"] = dict(pool=terc(twins), samples=terc(samples))
+    res["F4_passed"] = bool(ok_f4)
+    res["plant_failed_as_required"] = bool(not ok_plant)
+    res["proceed"] = bool(ok_f4 and not ok_plant and exh == 0)
+    out = T2 / "k1mt_f4_balance.json"
+    out.write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
 
 
 def run_part(r, n_box):
@@ -129,19 +211,7 @@ def pilotclean():
 def gate():
     import coh2t
     import coh2t_reduce as R
-    from pycbc.psd.variation import find_trigger_value
-    from pycbc.types import TimeSeries
-    segs = D.segments()
-    vc = {}
-
-    def v_at(det, gps, t):
-        if (det, gps) not in vc:
-            z = np.load(D.STATE / "v" / f"v_{det}_{gps}.npz")
-            vc[(det, gps)] = TimeSeries(z["values"], delta_t=float(z["delta_t"]), epoch=float(z["start"]))
-        t = np.asarray(t, float)
-        v = np.atleast_1d(find_trigger_value(vc[(det, gps)], ((t - gps) * D.FS).ravel(), float(gps), D.FS)).reshape(t.shape)
-        assert np.isfinite(v).all()
-        return v
+    segs, v_at = v_lookup()
     dl = (np.arange(-D.DELTA, D.DELTA + 1) + D.DELTA) / D.FS
     sc = {p: [] for p in D.P_BINS}
     sc0 = {p: [] for p in D.P_BINS}
@@ -149,6 +219,7 @@ def gate():
     for r in GATE_R:
         files = sorted(glob.glob(str(outdir(r) / f"box_*_k1mc_r{r}.npz")))
         assert files and remaining(r) == 0, f"realisation {r} incomplete"
+        tw_of = {c["n"]: c["twin_i_c"] for c in make_plan(r)["candidates"]}
         n_r[r] = 0
         for f in files:
             z = np.load(f, allow_pickle=False)
@@ -156,8 +227,9 @@ def gate():
             if not cands:
                 continue
             n_r[r] += len(cands)
-            vH = np.stack([v_at("H1", segs[c["i"]], z["H_gps"][a]) for a, c in enumerate(cands)])
-            vL = np.stack([v_at("L1", segs[c["iL"]], z["L_gps0"][a][:, None] + dl[None, :]) for a, c in enumerate(cands)])
+            sh = [(tw_of[c["n"]] - c["i_c"]) / D.FS for c in cands]          # v by assignment: shift to the twin's time
+            vH = np.stack([v_at("H1", c["i"], z["H_gps"][a] + sh[a]) for a, c in enumerate(cands)])
+            vL = np.stack([v_at("L1", c["iL"], z["L_gps0"][a][:, None] + dl[None, :] + sh[a]) for a, c in enumerate(cands)])
             args = tuple(z[k].astype(np.float64) for k in ("H_rho", "H_chi2", "L_rho", "L_chi2"))
             for pi, p in enumerate(D.P_BINS):
                 sc[p].append(R.network_score(*args, vH, vL, coh2t.rho_hat, pi, p))
@@ -175,7 +247,8 @@ def gate():
                                                  depth20_ratio=dep, depth_pass=bool(0.5 <= dep <= 2.0))
     g = res["configs"][f"p{P_GATE}_primary"]
     res["gate_p16"] = dict(passed=bool(g["clause1_pass"] and g["depth_pass"]), **g,
-                           note="registered K1 at p16, primary statistic; Allen off-grid reported separately (stored)")
+                           note="T2 §3.2 binding implementation pre-check (primary, v by assignment); chi2only "
+                                "reported, non-gating; Allen off-grid reported from the stored step-T outputs")
     res.update(model="Claude Opus 5.5", env=D.L.stamp())
     out = T2 / "k1mt_gate.json"
     assert not out.exists(), "k1mt_gate.json exists: write-once (one attempt)"
@@ -185,6 +258,6 @@ def gate():
 
 if __name__ == "__main__":
     a = sys.argv
-    {"plan": lambda: print(json.dumps({k: v for k, v in make_plan(a[2]).items() if k != "candidates"})),
+    {"balance": balance, "plan": lambda: print(json.dumps({k: v for k, v in make_plan(a[2]).items() if k != "candidates"})),
      "part": lambda: run_part(a[2], a[3]), "loop": lambda: loop(a[2]), "pilotclean": pilotclean,
      "gate": gate}[a[1]]()

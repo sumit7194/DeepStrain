@@ -200,6 +200,52 @@ constructions, the bootstrap, N1, F1's bar, F2's bars, P1's bars, and the C12 ga
     `coh2t_k1mt.py` as a constant, asserted disjoint from {0..7, 98, 99}, with the pilot not among them.
   - **The sampler** that picks each realisation's twin times uses seed family [SEED, 23, r] with the same r. Its
     collision with the registered families is checked in code.
+- **Pre-result erratum 2 (2026-11-30; the Bridge's ruling F4 after Neon's read; no K1 number exists). The
+  matched-time design is REPLACED by "v by assignment".**
+  - **Why the matched-time design is dropped.**
+    - *Infeasible.* The pilot's plan step stopped on its own assert, "only 3158 non-overlapping twin times for
+      realisation 98", against the 12,500 needed. With 32 × 3,125 the capacity would fit (min 3,158, median 3,192,
+      `k1mt_capacity.json`).
+    - *Unbalanced.* The balance check FAILED. Pooled pick/pool v p99 ratio: **0.117 (H1), 0.098 (L1)**; medians
+      0.997 / 0.999. The high-Mc tercile share is 0.16 against 0.33 (`k1mt_balance.json`).
+    - *Cause, measured (`k1mt_cluster.json`).* 62 % (H1) and 64 % (L1) of the 35,482 twin candidates sit in
+      clusters of ≥ 10 chained within 4 s, with up to 96 in one 4-s window. C10's 4-s independence rule has to thin
+      exactly those high-v clusters, so a time-matched MC cannot reproduce the twin's v regime.
+    - This was my design error: I did not check capacity or balance when I wrote C-F.
+  - **F4, defined.** Sampling is step T's REGISTERED K1-(A) (C10/C21/C22), unchanged: FIR noise, random independent
+    4-s slots of each sample's own (box, H1 segment i, L1 segment iL), the driver's own run() with C12, 8 × 12,500
+    at fresh **r = 10–17**, pilot **r = 98**. Two changes:
+    - *Balanced assignment (Neon).* The 100,000 samples cycle through a seeded permutation of the 35,482 valid twin
+      candidates, family [SEED, 24] (pilot [SEED, 24, 98]). Each twin is used ⌊100,000/35,482⌋ = 2 or 3 times, and
+      each sample takes its twin's box, k, i and iL. Slots use family [SEED, 25, r]. Both new families are asserted
+      against SEED_FAMILIES. Slot exhaustions are counted, and any (i, iL) that runs out stops the plan and is
+      reported.
+    - *v by assignment.* In the reduction, each sample's v is read at its TWIN's time: its anchor times shifted by
+      twin_i_c − i_c. The twin is Gaussian from the whole-segment PSD (`twin_snippet`), so raw ρ and χ² are
+      independent of v in both the twin and this MC. The joint (v, raw) distribution is therefore matched, not
+      just the marginal, up to the generator difference.
+  - **Balance check under F4, before the pilot, with a must-fail plant** (`coh2t_k1mt.py balance`; no noise):
+    - the same bar: |median ratio − 1| ≤ 0.005 and |p99 ratio − 1| ≤ 0.02, pooled, per detector;
+    - the plant is the same samples' v at their OWN slots (step T's C10 reading), and it **must fail the bar**;
+    - if F4 fails, or the plant passes, or any slot is exhausted: STOP and report.
+  - **What the tuning-set K1 is (the Bridge).** It stays a **binding implementation pre-check**: failure means STOP,
+    as registered. It is NOT validation evidence, because its outcome is largely predictable from the χ²-only value
+    (1.106 at p16). The validation claim rests on the fresh O3b K1 gate (§4, §6 step 6c).
+  - **Reported next to it, non-gating, on the tuning set and the fresh set:** χ²-only (v = 1) clause 1, so the
+    generator bias can be told apart from v effects.
+  - **Sealed prediction (F4, p16):** clause 1 ≈ **1.10, sd 0.06, 80 % [1.03, 1.18], P(pass) ≈ 0.75–0.8.**
+    - For the record, F5 (step T's design rerun on fresh draws) was assessed at about a coin flip (tuning 1.147
+      against a ratio sd of ≈ 0.06), and rejected as a control with a diagnosed confound.
+  - **Premortem additions.**
+    - *Generator residual.* The χ²-only excess is already +10.6 % at p16, close to the 15 % edge. That points to a real
+      FIR-against-FFT generator difference. The two named candidates are the band-edge clamp in `k1_series`
+      (ps[:k40], ps[k1024:]) and the 64-s Tukey FIR truncation, against `twin_snippet`'s full-grid FFT.
+    - *C11's H1 true-lag deficit.* The twin's H1 χ² is 28.81 (≈ 4 % low, z −2.08). If it is real, the twin's ρ̂ is
+      penalised less, its 1e-2 threshold sits higher, and MC survival there sits lower. That pulls clause 1
+      **down**, by a few percent, partly cancelling the FIR's slightly higher χ².
+  - **Cost:** as registered, ≈ 25–37 h (8 realisations of step T's design, measured 3.0–5.0 h each), plus the pilot.
+    The value gate applies: the pilot's measured time and the projection go to the Bridge, and anything over 72 h
+    goes to Sumit.
 - **Then the full 8 realisations, once.** The gate is the registered K1 at p16: clause 1 within ±15 % at 10⁻²; the
   depth ratio in [0.5, 2] at the 20-event level; Allen off-grid as committed.
   - **Prediction:** clause 1 ≈ 1.11 (the χ²-only value at p16), 80 % interval [1.03, 1.19]; P(pass) ≈ 0.75.
