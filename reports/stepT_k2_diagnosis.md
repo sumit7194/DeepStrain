@@ -74,3 +74,53 @@ p. Outputs go under `results/coh2t/k2diag/`, never over `K2_L128.npz`.
 Each variant is about the same as one k2run at L128: 0.10 h for 12 injections, measured. All variants together are
 under 1.5 h, run serially on MPS under `run.sh` and job_guard, with a peak footprint of about 3.7 GB (the measured k2
 gates child). Launched only within the Bridge's "diagnosis and the K2 rerun" permission.
+
+## Addendum 1 (2026-11-29, about 23:45, before any diagnostic output was opened): the frozen-trigger test, first item
+
+From Neon's outside read, relayed by the Bridge. It runs on the same 15 injections and reads only the stored outputs,
+with no new engine run.
+
+**Test F.** For each injection and p, take FULL's (V4's) winning anchor k_f and L1 lag d_f, and evaluate both paths
+there. Log:
+- ρ_s/ρ_f: raw network ρ, no χ² and no v;
+- newSNR_s/newSNR_f: the χ²-reweighted value without v;
+- v_f/v_s: the PSD-variation value at the frozen H1 and L1 times;
+- ρ̂_s/ρ̂_f;
+- χ²_r,s/χ²_r,f, frozen and at argmax;
+- the gate lists diffed: `state/coh2t/k2/gates_<det>_<inj>.json` against the noise gates (zero compute).
+
+Limits:
+- The outputs store each side's winning grid template per anchor, so the template cannot be frozen across sides
+  without an engine run.
+- Where the two sides' templates at k_f differ, the case is counted as a template switch and reported. It is not
+  forced.
+
+**Neon's readings, written in advance:**
+- **F1.** ρ̂_s/ρ̂_f ≈ √(v_f/v_s) and ρ_s/ρ_f ≈ 1: the bias is v(t) self-inflation.
+- **F2.** ρ_s/ρ_f carries the trend: the bias is PSD contamination or gates.
+- **F3.** The χ²_r scatter collapses when frozen: it is argmax switching.
+- **F4.** The χ²_r scatter persists when frozen: it is PSD or gates.
+
+**My predictions for F, consistent with a3/a4 above:**
+- F1 holds for the loud injections: v explains ≥ 60 % of ln(ρ̂_s/ρ̂_f) for the 6 with optimal SNR above 25.
+- For the χ²_r scatter I lean to F3 but am not confident: P(F3) = 0.5. The factorial's V2/V3 decides it if F is
+  ambiguous.
+- Normalised by ρ_opt², the v share should rise with chirp mass. This is Neon's mechanism. It is not tested in my
+  committed list, so it is recorded as Neon's prediction.
+
+**Headroom question (the Bridge): does K2's bias touch R_tune = 1.826?**
+- R is set by which caught injections cross the cascade threshold, about ρ̂ ≈ 7.9 at p16 (thr 62.4 on ρ̂²).
+- **Test H.** Fit the shortcut bias b(ρ_opt) from the 15, then rescale every fg score by 1/(1 + b) (a conservative
+  correction toward the full path). Recompute R_tune and its CI at all three p with the unchanged evaluator code. The
+  bootstrap is re-run with the same seeds.
+- **Prediction:** at most 2 of the 207 passing injections cross the threshold, and R_tune moves by < 1 %. The
+  injections near threshold have optimal SNR of about 8–25, where the bias is ≤ 0.2 %.
+- **Scope:** this asks whether the K2 failure moves the HEADLINE. It does not change the K2 verdict, which stays FAIL
+  at every p.
+
+The other Neon items are recorded for the report rather than pre-registered:
+- L_max does not shrink the ρ̂ bias (my b) agrees);
+- p4 fails more often because χ²_r with 6 dof sits low;
+- future bars could be SNR-aware, or an absolute χ²_r bound.
+The citation (Mozzon et al. 2020, CQG 37, 215014) is to be read at source before any use beyond "PyCBC's v
+normalisation exists".
