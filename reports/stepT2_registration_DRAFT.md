@@ -15,25 +15,58 @@ segments. No number in it comes from data not already reported. Seals untouched 
   verdict on the fresh segments (§4, §5). Tuning-set data are used only where §3 says: to diagnose the two L128 gate
   failures and to fix declared settings before any fresh step. Nothing in L128 is re-read to judge T2.
 
-## 1. The fresh segments (named here; sealed until this registration is committed)
+## 1. The fresh segments: O3b (era change forced by exhaustion; named here; sealed until this registration is committed)
 
-- **Selection rule:** the frozen rule, verbatim from `PREREG_coherent2.md` §2.
-  - GWOSC H1_DATA ∧ L1_DATA;
-  - ≥ 64 s from any GWTC-2.1 confident or marginal event;
-  - GPS in [1249000000, 1253977218];
-  - excluding every GPS already used anywhere in the repo: benchmark test and dev, `data/manifest.json`, the Build C
-    and N5 coincident lists, and the device_stream O3a pool;
-  - 24 picked evenly spaced, extending backwards after DEV_FROM if fewer than 24 are eligible.
-- **The list is not drawn yet.** Drawing it touches GWOSC metadata (timeline segments) only, with no strain: about a
-  minute, a few MB.
-  - **Proposed:** I run it after the Bridge's OK and paste the 24 GPS here before commit. The selection script and its
-    output are committed with T2.
-- **Sealing, from commit until each step needs them:**
-  - no strain is fetched until T2 is committed;
-  - strain is fetched and hashed only, and its sha256 is recorded at fetch;
-  - no plot, statistic or spectrum of fresh strain is computed until §3's diagnoses and settings are themselves
-    committed (step order in §6).
-- **Fresh injections:** the frozen generator and distribution, seed **20261127** (declared in step T §4 and unchanged).
+**Why O3b (Sumit's ruling via the Bridge, 2026-11-30, option A).**
+- The frozen rule (`PREREG_coherent2.md` §2), applied verbatim to O3a, leaves **1 eligible segment of the 24
+  needed**. Over [1249000000, 1253977218], 596 H1∩L1 files are eligible; the benchmark test set removes 24 and the
+  device_stream O3a pool 595, by overlap. The backwards extension cannot help: the device_stream pool (2 × 1,196
+  windows of 4096 s) spans all of O3a, 1238166018–1253977218. Run: `benchmark/fresh_select.py`, log
+  `benchmark/fresh_select.log`, GWOSC metadata only.
+- **The era change is forced by that exhaustion.** It was decided before any O3b metadata or strain was looked at:
+  this §1 is committed before the O3b count is run.
+- **Every other clause of the rule is unchanged.**
+- **The single leftover O3a segment (GPS 1253326848) is NOT used.**
+
+**The rule for O3b, verbatim except for the era and its catalogue:**
+- GWOSC H1_DATA ∧ L1_DATA, whole GWOSC files of 4096 s (as `fetch.coincident`);
+- ≥ 64 s from any **GWTC-3** confident or marginal event: GWOSC catalogues `GWTC-3-confident` and `GWTC-3-marginal`.
+  GWTC-3 is LVK, PRX 13, 041039 (2023), doi:10.1103/PhysRevX.13.041039, checked at Crossref 2026-11-30.
+- GPS within the O3b run span, as GWOSC's `run_segment("O3b")` returns it;
+- excluding every GPS the repo has ever read in O3b, by overlap (|Δt| < 4096 s);
+- 24 picked evenly spaced (`np.linspace` over the eligible list, as `fetch.coincident`).
+
+**What the repo has read in O3b (checked 2026-11-30, before the count):**
+- **All 15 local and remote branches:** a regex scan for any integer in [1256000000, 1269999999] in every tracked text
+  file. **Zero hits.**
+- **The working tree, including untracked and ignored data dirs** (`data/`, `benchmark/data`, `state/`, the results
+  folders): zero file names in that range. One text hit, in `ringdown_spectroscopy/results/18_tonefits.json`, is the
+  digits of a float, not a GPS time.
+- **O3b events by name:** the ringdown arc read GWOSC strain **±32 s around GW200129_065458 and GW200224_222234**
+  (`rdlib.fetch_whitened`, `scripts/13_more_events.py`, `26_more_events_o4.py`). gwpy's cache may have downloaded
+  the whole 4096-s files containing them.
+  - Both are GWTC-3 confident events, so the event rule already excludes the file containing each. The selection
+    script asserts this.
+- GW200105, GW200115 and GW200311 appear only as LVK posterior samples (`pseob_prior`, Zenodo 21454847) or as text.
+  No strain was read for them.
+- The device_stream pool ends at 1253977218, inside O3a. Build C's scan (from 1242000000, 150 days) ends at
+  1254960000, before O3b. Both are recomputed or read from committed files.
+
+**Limits, named:**
+- The phone node's git-ignored device dir and the retired L4 GPU VM workspace cannot be checked from here. By their
+  committed configs both are O3a-only: `device_stream/stream_segments.json` o3a_span; Build C's committed scan window.
+- No sister repo was checked. The rule covers this repo.
+
+**Caveat, to be carried into T2's verdict and any write-up:** R_fresh tests the method on unseen data from a
+**different noise era** (O3b). It is not an O3a replication of the tuning-set result.
+
+**Sealing:** as before.
+- No O3b strain is fetched until T2 is committed.
+- Fetched strain is hashed only.
+- No statistic of it is computed until §3's diagnoses and settings are committed.
+- **Fresh injections:** the frozen generator and distribution, seed **20261127**.
+
+**The 24 GPS:** filled in below by the selection run, with its script and log committed alongside (step 1a of §6).
 
 ## 2. Method changes from the frozen plan
 
