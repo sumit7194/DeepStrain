@@ -828,3 +828,48 @@ CPU float64 on ≤ 4 workers. The selection-rule question (B2/B3) is with the Br
   - (ii) the rare top-5 tie flips (B4), bounded, negligible by the registered reading;
   - (iii) decoys scaled by up to ~1e10 (descriptive);
   - (iv) n arbitrated boxes, with IDs listed from `L128_c12/` (disclosure line).
+
+## 2026-11-29 22:37 — L128 stage done: headroom large, two §5 gates FAIL, two errors in my own evaluate/K2 code
+
+The queue finished at 22:37:49. reduce, evaluate and gridstats all returned rc 0. Queue pid 82014 exited. The guard
+recorded a group footprint peak of 6,348 MB. Timings: K1 took 8 rounds of 3.0–5.0 h each, 29.0 h in all, with CPU
+contention from sister jobs and no guard pauses.
+
+**Headroom** (`results/coh2t/evaluate.json`):
+
+| p | R_tune | CI90 | thr cascade | K1 clause 1 (±15 % at 1e-2) |
+|---|---|---|---|---|
+| 4 | 1.826 | [1.592, 2.193] | 72.42 | 1.329 FAIL |
+| 8 | 1.826 | [1.597, 2.187] | 68.30 | 1.314 FAIL |
+| 16 | 1.826 | [1.583, 2.167] | 62.36 | 1.147 pass |
+
+- At 1/day, d_cascade is 104.9 Mpc and d_Y1 is 57.5 Mpc.
+- R_tune is identical across p because the same 207 of 218 caught injections pass stage 2 at every p. I recomputed
+  this from the reduced files.
+
+**Gates against the registered §5 text:**
+- **Pass at every p:** F1 (null, wrong); F2 (dec_sg, dec_train, dec_drift, each 0 % pass); P1; K1 depth (C18); Allen
+  off-grid. C11 must-fail passes at p16.
+- **K1 clause 1 fails at p4 and p8.**
+- **K2 fails at every p** (C18: every injection within 2 %):
+  - p4: 6 of 12 fail. p8: 3 of 12, worst 18.6 % (inj 157, chi2r_L). p16: 3 of 12, worst 3.1 % (inj 755, rho_net).
+  - The inj 157 / p8 case is an anchor flip (short anchor 0, real anchor 1).
+  - The rest are systematic 2–3 %. The shortcut reads ρ̂ 1–3 % high on loud injections.
+- **C11 control (a), on-grid, fails at H1 p16:** mean χ² 28.30 against a noise mean of 30, outside 3·SE.
+
+**Errors in my code, reported and not fixed:**
+1. evaluate's `gates_passed` and `chosen` omit K2 and the C11 controls. Its "p16 gates True, chosen 128" is therefore
+   not the §5 verdict.
+2. k2select selected 12 injections, not the registered 15. It takes 2 per Mc×q cell and pads only when a quota is
+   short. The selection has n_loud 4 and n_gated 5.
+
+**Status:**
+- G0 is not graded: §4 chooses among 6 configurations, and L384 has not run.
+- Stop rule S2 does not trigger. The best R is at least 1.00 and the CI upper bound is at least 1.15, so this is
+  reported and the run waits for Sumit's word before L384.
+- The report went to the Bridge at about 23:00, with options (a) run L384, (b) record "G0 not passed" on clause 2,
+  and (c) a ruling on the K2 shortfall.
+- Seals untouched. Nothing launched.
+
+C12a disclosure, from the queue log: 121 boxes float64-arbitrated — bg 1 (box 1452), dec_sg 99, dec_train 21. The
+IDs are in `results/coh2t/L128_c12/`.
