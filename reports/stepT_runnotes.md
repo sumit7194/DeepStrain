@@ -873,3 +873,20 @@ contention from sister jobs and no guard pauses.
 
 C12a disclosure, from the queue log: 121 boxes float64-arbitrated — bg 1 (box 1452), dec_sg 99, dec_train 21. The
 IDs are in `results/coh2t/L128_c12/`.
+
+## 2026-11-30 — K2 diagnosis done (post-result), headroom test H, cost; L384 not run
+
+- Full write-up: `reports/stepT_k2_note.md`. Predictions: `stepT_k2_diagnosis.md` (789b4ab, a888dfd).
+- Code: `benchmark/coh2t_k2diag.py` (factorial V0–V4, the 15-injection selection) and
+  `benchmark/coh2t_k2diag_eval.py` (identity checks, factorial, test F, test H).
+- Artifacts: `results/coh2t/k2diag/` (selection.json, inj_*.npz, eval.json, analytic_L.json, headroom.json).
+- Run: 15 injections, 23:07–23:18 IST on 29 Nov. Peak group footprint 5,183 MB.
+- Identity: V0 matches the shortcut to 1.8e-5; the short and full sides reproduce the record bit for bit; all 30
+  noise series match `series_sha256.json`.
+- K2 on the registered 15 (post-result): FAIL at every p.
+- The ρ̂ bias comes from v plus PSD self-inflation, with no gate part. The χ²_r scatter comes from the PSD
+  re-estimate; there is no argmax switching. Inj 157 / p8 is an anchor flip.
+- Test H: R_tune unchanged, 0 crossings.
+- Clause 3: about 29 h at L128.
+- Recommendation: L384 not under the current registration. Either a registered fix, with fg scored on the full path
+  and K1/C11(a) diagnosed first, or stop.
