@@ -1,4 +1,4 @@
-# LongChirp preprint: record bundle (DOI 10.5281/zenodo.24623652)
+# LongChirp preprint: record bundle (version 2; DOI 10.5281/zenodo.24623651, all versions)
 
 A short paper and a plain summary describing the LongChirp benchmark as released in DeepStrain `longchirp-v1.0.0`
 (software DOI [10.5281/zenodo.24399603](https://doi.org/10.5281/zenodo.24399603)), with the documentation corrections
