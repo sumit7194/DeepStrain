@@ -976,3 +976,31 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
   time-sampling mismatch. It does not change the recorded G0 outcome, and step T is not re-graded. T2's F4 design
   removes it by balanced assignment with exhaustion counted and stopped on (errata 2 and 3).
 - Exposed by the F4 dry run (`k1mt_exhaust.txt`, ac0f103).
+
+## 2026-11-30 — K1 full run (T2 §3.2, r = 10–21, then the gate): launch rule and value gate, written before launch
+
+- **GO:** the Bridge, 2026-11-30 ~04:20 IST, on its own word (the measured 23.7 h projection is under the 72 h line).
+  Pilot cost record: `k1mt_pilot_cost.json` (5558d57): wall 1.976 h, box compute 1.772 h, peak footprint 3,803 MiB.
+- **Launch (waiting launcher, `benchmark/k1mt_full.sh`; same pattern as Cuspis's W2 launcher):**
+  - re-checks every 300 s and starts r = 10 the first time both of these hold:
+    - (a) Cuspis's W2 waiter (pid 9868) has launched or has exited (ordering: Cuspis first);
+    - (b) free − 4.46 GiB ≥ 4.0 GiB.
+  - Free = vm_stat free + inactive + speculative pages (Cuspis's measure). 4.46 GiB = 3,803 MiB × 1.2.
+  - The launch time and the free memory at launch are logged in `state/k1mt_full.log`.
+  - Expected around 05:20.
+- **Order:** r = 10..21 back to back, each under `run.sh` (job_guard as usual), then `gate` once.
+  - The gate is binding at p = 16; the χ²-only form is reported.
+  - Nothing else of ours runs on the box meanwhile.
+- **Value gate (the Bridge's terms):**
+  - **25 % check-in** after r = 12 (3 realisations): per-realisation time against 1.976 h, and the footprint.
+  - **PAUSE and report, never kill,** if any realisation's running time exceeds 2.96 h (1.5 × 1.976 h), or if the
+    job's process-group footprint (top MEM) exceeds 4.6 GiB (4,710 MiB).
+    - Running time excludes intervals when the job is stopped (job_guard pressure pauses), so a pressure pause cannot
+      trip the time rule.
+    - A value-gate pause holds until `state/k1mt_full.resume` is touched. Until then the driver re-stops the job if
+      anything else (e.g. job_guard's auto-resume) continues it.
+  - **Stop date (pause-only):** Tue 1 Dec 12:00 IST. Reaching it pauses the running realisation, or holds the launch
+    if it has not started yet, and reports.
+  - **Gate FAIL = STOP;** T2 is not started, as registered. **Gate PASS = report;** the Bridge then takes the
+    fresh-stage go to Sumit.
+- **Alerts** go to the Bridge's inbox directory (as job_guard's do). I also report each event over the session channel.
