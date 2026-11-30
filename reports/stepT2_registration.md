@@ -129,6 +129,50 @@ noise era (O3b). It is **not an O3a replication** of the tuning-set result.
 
 **C-D. F2 decoys stay on the shortcut,** the stricter must-fail path (§2 of rev 1). The C6 amplitude rule is unchanged.
 
+**C-D, amendment A1 (DRAFT, 2026-12-01; the Bridge's control-gate rule; before the step-4 commit, no O3b data, no F2
+number on any path under T2). F2 runs on BOTH paths.**
+- **The rule it applies** (the Bridge, from tabula §215b): every pass/fail gate the target is read under also runs in
+  each control's runner, with the same code and thresholds, or it is listed as target-only with a reason.
+- **Why C-D fails that rule.** Under C-A the target (fg injections) is read on the full path: each injection gets
+  its own gates, PSD and v. C-D kept F2 on the shortcut only, on the grounds that the shortcut is the stricter
+  must-fail path.
+  - The only measurement behind "stricter" is K2: the shortcut reads ρ̂ 1–3 % high on **true-template**
+    injections.
+  - It was never measured on decoys. Families (ii) glitch trains and (iii) power drifts are exactly what the full
+    path's per-injection gating, PSD and v react to, so the direction for decoys is unknown.
+  - This is the same reason F1 was moved to both paths (C-C).
+- **The design.**
+  - The same 600 decoys run on both paths: the same families, times, seeds, waveforms and C6 amplitudes. Amplitudes
+    are set once by the unchanged C6 rule, and the identical raw decoy is used on both paths, so the comparison is
+    paired.
+  - *Shortcut:* as registered (C-D).
+  - *Full path:* as C-A. The decoy is added to raw strain, and the segment is conditioned from scratch
+    (`detect_loud_glitches`, `lowmem_psd.estimate_psd`, `calc_filt_psd_variation` with `coh2t.V_ARGS`), then
+    scored by the unchanged engine. This is the same code as the fg full path.
+  - *Self-created gates:* F1's rule applies unchanged. A decoy that creates a gate in either detector within its
+    scoring window, where the same segment's uninjected noise has none, counts as a pass (it adds to `passes`).
+    - This is the conservative direction, and it keeps one rule across the full-path must-fail controls.
+    - If a family fails on self-gates alone, that is a failure; there is no rescue.
+    - Self-gated counts are reported per family and per path.
+- **The bar.** Each family passes at ≤ 2 % on EACH path, under the primary statistic (χ² + v). Family (iii) is also
+  reported without v on both paths. That figure is not a gate.
+- **How a disagreement between the paths is read, fixed now:**
+  - F2 passes only if all three families pass on both paths.
+  - Shortcut passes, full path fails: **F2 FAILS (T2 NOT PASSED).** The target is read on the full path, so the full
+    path binds.
+  - Shortcut fails, full path passes: **F2 also FAILS.** Both paths are required, and no path is chosen after the
+    data, as with F1. The shortcut stays registered for comparability with step T.
+  - Reported, not a gate: per family, the paired count of decoys passing on one path only (shortcut-only,
+    full-only). Diagnosis of any failure is reported, never used to rescue it.
+- **Cost:** measured on the tuning set before any run is asked for. The figure goes to the Bridge first. The only
+  existing figure is the fg full path, about 1 h for 218 injections (`stepT_k2_note.md`). It is not a decoy
+  measurement and is not used as one.
+- **Code:** written after K1 ends, when the pbh code freeze lifts. It is committed and named by hash at or before the
+  step-4 commit (§4).
+- **Prediction, sealed with this amendment (the §8 seals are unchanged; this is an added gate):** P(F2 passes on
+  the full path | it passes on the shortcut) ≈ 0.85. The likeliest failure is family (ii), through self-gating
+  under the conservative rule.
+
 **C-E. One configuration: L_max = 128, p = 16, fixed now** (§3.3). The other two p values are reported as ablations
 and are never chosen.
 
@@ -310,7 +354,7 @@ Code is pinned to the commit where each file last changed. **All new T2 code is 
 | V4 parity | ≤ 1e-6 relative to `coh2t_k2diag.py` V4 (6470eeb) on the reference injection | new; frozen by hash at step 4 (§6) |
 | F1 nulls | passes ≤ x*, Binomial(n, 1/1440) at 0.01 | `coh2t_reduce.evaluate_config` (3f3a60e) |
 | F1 wrong-template, BOTH paths | the same bar on each; a self-created gate in the scoring window adds to `passes` | as above + full path (new) |
-| F2 (i), (ii), (iii) | each pass fraction ≤ 2 %; (iii) also reported without v | as above |
+| F2 (i), (ii), (iii), BOTH paths (A1) | each pass fraction ≤ 2 % on each path; a self-created gate adds to `passes` on the full path; (iii) also reported without v | as above + full path (new; frozen by hash at step 4 (§6)) |
 | P1 | median ρ̂/ρ_opt ≥ 0.90 per q stratum; ≥ 90 % of ρ_opt ≥ 15 pass the twin threshold; 11–14 band reported | as above |
 | N1 | float32/float64 match ≥ 0.9999 | `coh2t_drive.n1` (a63cb26) |
 | C12 | every box closure ≤ 3·10⁻⁴, or float64-arbitrated below it (§7) | `coh2t_drive` CLOSURE_MAX (a63cb26) |
@@ -339,11 +383,11 @@ Code is pinned to the commit where each file last changed. **All new T2 code is 
 5. Sumit's go on the fresh stage, via the Bridge (cost over 3 days).
 6. O3b fetch; the SHA-256 manifest committed. Then, in this order:
    - (a) Y1-bg (stage-1 background candidates);
-   - (b) S2 on the background side: bg, the twin, F2 decoys and the Allen families;
+   - (b) S2 on the background side: bg, the twin, F2 decoys on both paths (A1) and the Allen families;
    - (c) the fresh matched-time K1. It needs only the twin and background side (twin candidate times and their v),
      no foreground. Its result is committed;
    - (d) THEN Y0, Y1-fg and S2 on the foreground side: fg on the full path, F1 on both paths, P1, and K2 as a report.
-7. **Unblinding order (Neon 8):** every non-verdict gate (K1, Allen, C11 true and peak, F1 both paths, F2, N1, P1,
+7. **Unblinding order (Neon 8):** every non-verdict gate (K1, Allen, C11 true and peak, F1 both paths, F2 both paths, N1, P1,
    C12, V4 parity) is computed and committed BEFORE R_fresh or the §5 verdict is computed.
 8. R_fresh, the bootstrap and the verdict; then the grading of §8.
 
