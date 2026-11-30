@@ -1004,3 +1004,25 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
   - **Gate FAIL = STOP;** T2 is not started, as registered. **Gate PASS = report;** the Bridge then takes the
     fresh-stage go to Sumit.
 - **Alerts** go to the Bridge's inbox directory (as job_guard's do). I also report each event over the session channel.
+
+### 2026-11-30 — K1 launch measure changed (the Bridge's ruling, ~06:20 IST), before any realisation started
+
+- **Why:** the first waiter (04:26, pid 62657) used vm_stat free + inactive + speculative. That measure leaves out
+  memory macOS reclaims on demand (file cache, compressor). After Cuspis's W2 exited (05:14) it read 7.1–7.7 GiB
+  against the 8.46 GiB it needed, while memory_pressure reported ~79–80 % free and nothing large was running.
+- **Stopped** by exact PID (62657, 62659 and its sleep child) at ~06:20, before any launch: no LAUNCH line, no
+  realisation pid file. Nothing of K1 had run.
+- **New rule (this launch only):**
+  - Measure: avail = memory_pressure -Q "free percentage" × 16 GiB, the OS's own availability, which counts
+    reclaimable memory.
+  - Peak: 3.8 GiB, the pilot's measured peak footprint with no projection margin. The pilot record says 3,803 MiB;
+    the ruling's message said 3,808. 3.8 GiB (3,891 MiB) covers both.
+  - Launch when avail − 3.8 GiB ≥ 4.0 GiB (free % ≥ 48.75) on **two consecutive** 300-s checks. The Cuspis-first
+    ordering check is kept (W2 has exited, so it reads ready).
+  - job_guard's pressure pause stays the live backstop.
+- **Reading at 06:16:** memory_pressure free 80% ⇒ avail 12.80 GiB; the old vm_stat measure 6.96 GiB.
+- **Everything else stands:** order, the check-in after r = 12, the pause rules (running time > 2.96 h, footprint
+  > 4,710 MiB, stop date Tue 1 Dec 12:00 IST), gate FAIL/PASS handling.
+- **Relaunch through `tools/guarded_launch.sh`** (the fleet launch rule, 69be791), naming the commit that carries
+  this entry and the edited `benchmark/k1mt_full.sh`. The K1 code itself (`coh2t_k1mt.py` and what it imports)
+  is unchanged from 4d29040.
