@@ -129,7 +129,7 @@ noise era (O3b). It is **not an O3a replication** of the tuning-set result.
 
 **C-D. F2 decoys stay on the shortcut,** the stricter must-fail path (§2 of rev 1). The C6 amplitude rule is unchanged.
 
-**C-D, amendment A1 (DRAFT, 2026-12-01; the Bridge's control-gate rule; before the step-4 commit, no O3b data, no F2
+**C-D, amendment A1 (2026-12-01; approved by the Bridge as drafted at aa1fb25, plus one reported number; the Bridge's control-gate rule; before the step-4 commit, no O3b data, no F2
 number on any path under T2). F2 runs on BOTH paths.**
 - **The rule it applies** (the Bridge, from tabula §215b): every pass/fail gate the target is read under also runs in
   each control's runner, with the same code and thresholds, or it is listed as target-only with a reason.
@@ -154,6 +154,10 @@ number on any path under T2). F2 runs on BOTH paths.**
     - This is the conservative direction, and it keeps one rule across the full-path must-fail controls.
     - If a family fails on self-gates alone, that is a failure; there is no rescue.
     - Self-gated counts are reported per family and per path.
+    - *Reported, not a gate (the Bridge's addition on approval):* per family on the full path, the pass count
+      scored "gates as they fall", where a self-gated decoy counts as not detected, beside the conservative count.
+      If F2 fails only through self-gating, the pair shows whether the failure is a real weakness or the
+      conservative rule biting. **The reading stays FAIL either way; no rescue.**
 - **The bar.** Each family passes at ≤ 2 % on EACH path, under the primary statistic (χ² + v). Family (iii) is also
   reported without v on both paths. That figure is not a gate.
 - **How a disagreement between the paths is read, fixed now:**
