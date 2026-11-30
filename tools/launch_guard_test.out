@@ -1,0 +1,15 @@
+ok   clean tree, right hash: expected OK, exit 0, ran yes
+ok   clean tree, 12-char hash: expected OK, exit 0, ran yes
+ok   wrong hash: expected REFUSED, exit 7, ran no
+ok   6-char hash: expected REFUSED, exit 7, ran no
+ok   non-hex hash: expected REFUSED, exit 7, ran no
+ok   unstaged change, command file: expected REFUSED, exit 7, ran no
+ok   staged change, command file: expected REFUSED, exit 7, ran no
+ok   untracked command file: expected REFUSED, exit 7, ran no
+ok   changed module in code dir: expected REFUSED, exit 7, ran no
+ok   untracked code in code dir: expected REFUSED, exit 7, ran no
+ok   ignored code in code dir: expected REFUSED, exit 7, ran no
+ok   failed commit chain, old hash: expected REFUSED, exit 7, ran no
+ok   scratch code under state/: expected OK, exit 0, ran yes
+ok   untracked non-code (result): expected OK, exit 0, ran yes
+14 passed, 0 failed (of 14)
