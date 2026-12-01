@@ -12,7 +12,10 @@ EDGE_S from the segment edges, with a uniform jitter. SPACING_S exceeds the long
 0.2+0.2 Msun from 50 Hz), so no two injections overlap in either detector.
 """
 import csv
+import hashlib
+import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -32,6 +35,7 @@ DC_LO, DC_HI = 5.0, 500.0  # Mpc, chirp distance. DC_HI measured, not guessed: o
 # injections at the edge and the volume would be truncated. At 500 Mpc the best-oriented source is below SNR ~6.
 MC_BNS = 1.4 * 2 ** -0.2
 TABLE = DS.INJ
+SEED_JSON = DS.STATE / "seed.json"
 FIELDS = ["id", "realization", "segment", "t_geo", "mass1", "mass2", "ra", "dec", "psi", "inclination",
           "coa_phase", "chirp_distance", "distance"]
 
@@ -42,14 +46,13 @@ def chirp_mass(m1, m2):
 
 def lock_seed(h):
     """T2 registration §1 + plan §3: the fresh injection seed int(h[:8], 16), where h is the step-4 (p-locking) commit.
-    Refused unless h is a full 40-hex commit, an ancestor of HEAD, and holds reports/stepT2_lock.json AT h."""
-    import subprocess
-    root = B.parent.parent
-    git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
-    assert len(h) == 40 and all(c in "0123456789abcdef" for c in h), f"lock hash {h!r} is not a full 40-hex commit"
-    assert git("cat-file", "-e", f"{h}^{{commit}}").returncode == 0, f"{h} is not a commit"
-    assert git("merge-base", "--is-ancestor", h, "HEAD").returncode == 0, f"{h} is not an ancestor of HEAD"
-    assert git("cat-file", "-e", f"{h}:reports/stepT2_lock.json").returncode == 0, f"{h} holds no reports/stepT2_lock.json"
+    A6.3: h must be THE commit that added reports/stepT2_lock.json (git log --diff-filter=A), and the lock file's p,
+    l_max and 24 GPS must equal p16 / L128 and the fresh manifest's; any other commit is refused by name."""
+    import t2_lock as LK
+    assert LK.is_commit(h), f"lock hash {h!r} is not a full 40-hex commit"
+    want = LK.lock_commit()
+    assert h == want, f"{h} is not the commit that added {LK.LOCK_REL} ({want}): refused (A6.3)"
+    LK.check_content(h)
     return int(h[:8], 16)
 
 
@@ -62,8 +65,6 @@ def table(lock=None):
         else:
             seed = lock_seed(lock)
         assert not TABLE.exists(), f"{TABLE} exists: write-once"
-        DS.RESULTS.mkdir(parents=True, exist_ok=True)
-        (DS.RESULTS / "seed.json").write_text(json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)")))
     else:
         assert lock is None, "the tuning table has its own fixed seed"
         seed = SEED
@@ -83,11 +84,46 @@ def table(lock=None):
                     inclination=round(float(np.arccos(rng.uniform(-1, 1))), 6),
                     coa_phase=round(rng.uniform(0, 2 * np.pi), 6), chirp_distance=round(dc, 4),
                     distance=round(dc * (chirp_mass(m1, m2) / MC_BNS) ** (5 / 6), 4)))
-    with open(TABLE, "w", newline="") as f:
-        w = csv.DictWriter(f, FIELDS)
-        w.writeheader()
-        w.writerows(rows)
+    fields = FIELDS
+    if DS.FRESH:                  # A6.3 (b'): the table carries its seed as one constant numeric column after FIELDS
+        fields = FIELDS + ["seed"]
+        for row in rows:
+            row["seed"] = seed
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fields)
+    w.writeheader()
+    w.writerows(rows)
+    data = buf.getvalue().encode()
+    if DS.FRESH:                  # seed.json first (h, seed, the table's sha256), then the table: both atomic (A6.3, A6.4)
+        DS.STATE.mkdir(parents=True, exist_ok=True)      # plan §3: fresh_o3b/state/seed.json (was results/)
+        tmp = SEED_JSON.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)",
+                                       table_sha256=hashlib.sha256(data).hexdigest())))
+        os.replace(tmp, SEED_JSON)
+    tmp = TABLE.with_suffix(".tmp")                       # atomic (A6.4): a table that exists is complete
+    tmp.write_bytes(data)
+    os.replace(tmp, TABLE)
     print(f"{len(rows)} injections ({len(rows) // K} per realization) -> {TABLE.name}")
+
+
+def table_check():
+    """A6.3 (b'), fail closed, at every fresh stage start after `inject`: state/seed.json names h, the seed and the
+    table's sha256; the table hashes to it; its `seed` column is constant on every row and equals seed.json's seed,
+    which is int(h[:8], 16) with h the commit that ADDED reports/stepT2_lock.json (the test stub's 'stub' lock: seed 1)."""
+    rec = json.loads(SEED_JSON.read_text())
+    assert hashlib.sha256(TABLE.read_bytes()).hexdigest() == rec["table_sha256"], \
+        "injections.csv does not hash to state/seed.json's table_sha256 (A6.3)"
+    if DS.SET == "fresh_stub" and rec["lock"] == "stub":              # tests only
+        want = 1
+    else:
+        import t2_lock as LK
+        assert rec["lock"] == LK.lock_commit(), f"seed.json's lock {rec['lock']} is not the lock-adding commit (A6.3)"
+        want = int(rec["lock"][:8], 16)
+    assert rec["seed"] == want, f"seed.json seed {rec['seed']} != int(h[:8], 16) = {want} (A6.3)"
+    with open(TABLE) as f:
+        seeds = {r["seed"] for r in csv.DictReader(f)}
+    assert seeds == {str(want)}, f"injections.csv seed column {sorted(seeds)[:3]} is not constant {want} (A6.3)"
+    return rec
 
 
 def detector_signal(row, ifo):

@@ -230,8 +230,9 @@ def gates_at(ctx, p, thr_c):
     return g
 
 
-def evaluate_config(l_max, p, ctx, rng):
-    """R_tune, its bootstrap and the gates for one (L_max, p)."""
+def evaluate_config(l_max, p, ctx, rng, detail=False):
+    """R_tune, its bootstrap and the gates for one (L_max, p). detail=True (T2 A6.7, reported only) also returns the
+    bootstrap replicates and the per-row cascade detections, so two calls with the same rng seed can be paired."""
     key = f"score_p{p}"
     bg_m, bg = ctx["red"]["bg"]
     fg_m, fg = ctx["red"]["fg"]
@@ -261,6 +262,19 @@ def evaluate_config(l_max, p, ctx, rng):
     res = dict(l_max=l_max, p=p, R_tune=R, ci90=[float(np.quantile(boot, 0.05)), float(np.quantile(boot, 0.95))],
                thr_cascade=thr_c, thr_y1=thr_y, d_cascade=d_c, d_y1=d_y, gates={})
     res["clause1"] = bool(R >= 1.15 and res["ci90"][0] > 1.00)
+    if detail:
+        loo = {}
+        for i in range(24):                               # A6.9 diagnostic: R with segment i's weight set to 0
+            m = np.ones(24)
+            m[i] = 0.0
+            try:
+                loo[ctx["segs"][i]] = float(one(m)[0])
+            except ZeroDivisionError:
+                loo[ctx["segs"][i]] = None
+        res["loo_R"] = loo
+        res["boot"] = boot
+        res["detected"] = caught & (s_fg > thr_c)
+        res["row_ids"] = [r["id"] for r in rows]
     res["gates"] = gates_at(ctx, p, thr_c)
     g = res["gates"]
     res["gates_passed"] = bool(g) and all(v_.get("passed", True) for v_ in g.values())

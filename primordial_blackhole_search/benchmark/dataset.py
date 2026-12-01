@@ -46,7 +46,8 @@ SHARED = {
 SHARED_DIRS = {
     B / "state" / "coh2t" / "grids": "template grids per (tid, L_max), built from the bank alone; sha256-checked",
 }
-GRID_MANIFEST = B / "t2_grid_manifest.json"          # committed at step 4: sha256 of every grid file
+GRID_MANIFEST_V1 = B / "t2_grid_manifest.json"       # L128 only (70f3ecc); superseded by v2 (T2 A6.1)
+GRID_MANIFEST = B / "t2_grid_manifest_v2.json"       # T2 A6.1: sha256 of every reusable grid file, L128 and L384
 E1 = B / "results" / "coh2c" / "E1_phase_model.json"
 T1_MC_BIAS = B / "results" / "coh2" / "T1_mc_bias.json"
 T_COST = B / "results" / "coh2" / "T_cost.json"

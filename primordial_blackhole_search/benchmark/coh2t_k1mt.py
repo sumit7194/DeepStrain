@@ -242,7 +242,7 @@ def size(r_max=40):
                n_twin=len(twins), table=table, inputs="twin candidates' box, segment and time only (bg side)",
                model="Claude Opus 5.5")
     SIZING.parent.mkdir(parents=True, exist_ok=True)
-    SIZING.write_text(json.dumps(rec, indent=1))
+    tmp = SIZING.with_suffix(".tmp"); tmp.write_text(json.dumps(rec, indent=1)); os.replace(tmp, SIZING)   # atomic (A6.4)
     print(json.dumps({k: v for k, v in rec.items() if k != "table"}))
 
 
@@ -290,7 +290,7 @@ def gate():
     res.update(model="Claude Opus 5.5", env=D.L.stamp())
     out = T2 / "k1mt_gate.json"
     assert not out.exists(), "k1mt_gate.json exists: write-once (one attempt)"
-    out.write_text(json.dumps(res, indent=1, default=float))
+    tmp = out.with_suffix(".tmp"); tmp.write_text(json.dumps(res, indent=1, default=float)); os.replace(tmp, out)  # A6.4
     print(json.dumps(res, indent=1, default=float))
 
 

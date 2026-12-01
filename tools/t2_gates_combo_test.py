@@ -3,7 +3,8 @@
 and removed here) it hand-builds every input t2_verdict.gates() reads, chosen so that every gate passes, then:
   A. all inputs passing                          -> all_gates_passed True, every passed_by_gate entry True;
   B..H. one gate flipped to failing at a time    -> all_gates_passed False, and exactly that entry False;
-  I..K. one family absent or empty               -> gates() STOPS (fail closed, nothing written).
+  I..K. one family absent or empty               -> gates() STOPS (fail closed, nothing written);
+  K2, K3. a family whose size disagrees across paths or with the plan -> gates() STOPS (A6.8).
 No data: synthetic numbers only. Two things are patched in-process, both outside the AND-logic under test:
 k2_fresh (reported, never a gate; it needs the full plan and injection table) and coh2t_reduce.y1_background (gates()
 never reads ctx["y1bg"]; only verdict() does).
@@ -29,7 +30,8 @@ RD.y1_background = lambda segs: np.zeros((0, 3))
 RED, FULL = RD.OUT / "reduced", V.T2 / "full"
 PS = RD.P_BINS
 rng = np.random.default_rng(7)
-N_FG, N_NULL, N_DEC = 40, 218, 200
+N_FG, N_NULL = 40, 218
+N_DEC = DS.STUB_CAPS["decoys"]          # gates() wants plan_fg's count: min(stub cap, valid bg) in the stub, 200 for real
 
 
 def npz(kind, meta, **arrs):
@@ -83,6 +85,10 @@ def build():
                                                                                        ("dec_sg", "dec_train", "dec_drift")})))
     (V.T2 / "k1mt_gate.json").write_text(json.dumps(dict(gate_p16=dict(passed=True))))
     (V.T2 / "c11true_valid.json").write_text(json.dumps(dict(passed=True)))
+    (V.T2 / "c11true_plant.json").write_text(json.dumps(dict(mode="plant", H1_true=dict(within_3se=True, z=2.7),
+                                                             L1_true=dict(within_3se=False, z=4.2))))   # Reading A: caught
+    D.STATE.mkdir(parents=True, exist_ok=True)
+    (D.STATE / "plan.json").write_text(json.dumps(dict(candidates=[dict(kind="bg", valid=True)] * 10)))
     (D.OUT / "N1.json").write_text(json.dumps(dict(passed=True)))
     return thr
 
@@ -159,6 +165,9 @@ try:
     flip("E K1 fails", "K1", lambda: (save(k1), edit(k1, lambda d: d["gate_p16"].update(passed=False))), restore)
     c11 = V.T2 / "c11true_valid.json"
     flip("F C11_true fails", "C11_true", lambda: (save(c11), edit(c11, lambda d: d.update(passed=False))), restore)
+    pj = V.T2 / "c11true_plant.json"
+    flip("F2 C11 plant missed (both detectors within 3 SE, Reading A)", "C11_plant",
+         lambda: (save(pj), edit(pj, lambda d: d["L1_true"].update(within_3se=True))), restore)
     n1 = D.OUT / "N1.json"
     flip("G N1 fails", "N1", lambda: (save(n1), edit(n1, lambda d: d.update(passed=False))), restore)
     stop = D.c12_stop_file(128)
@@ -174,6 +183,10 @@ try:
           restore, "family is empty")
     stops("K F2 full-path family absent -> stop",
           lambda: (save(f2), edit(f2, lambda d: d["families"].pop("dec_sg"))), restore, "missing or empty")
+    stops("K2 F1 wrong: full-path n != shortcut n -> stop (A6.8)",
+          lambda: (save(rj), edit(rj, lambda d: d.__setitem__("rows", d["rows"][:-1]))), restore, "!= shortcut n")
+    stops("K3 F2 full path: a family n != plan's count -> stop (A6.8)",
+          lambda: (save(f2), edit(f2, lambda d: d["families"]["dec_sg"].update(n=N_DEC - 1))), restore, "(A6.8)")
     g, err = run()
     check("L restored inputs -> True again", g is not None and g["all_gates_passed"] is True, err)
 finally:

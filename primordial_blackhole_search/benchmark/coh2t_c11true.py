@@ -15,6 +15,7 @@ a = sqrt(3) / rho per injection, so the noise-free excess is p * sum|d_j|^2 = rh
 Writes results/coh2t/t2/c11true_<mode>.json (write-once per mode).
 """
 import json
+import os
 import subprocess
 import sys
 import time
@@ -74,6 +75,14 @@ def one(box, fine, c, w_snip_of, twin, mode):
     return out
 
 
+def plant_caught(rec):
+    """T2 A6.2, Reading A (the Bridge's ruling of 2026-11-30, 3d83c19): the plant is caught when the registered
+    true-lag gate FAILS it, i.e. |mean - 30| > 3 SE in H1 OR L1. Recomputed from the per-detector entries; the file's
+    own `caught` field (every detector) is an unregistered criterion and is not read."""
+    assert rec.get("mode") == "plant", "not a plant record"
+    return not all(rec[f"{d}_true"]["within_3se"] for d in ("H1", "L1"))
+
+
 def main(mode):
     assert mode in ("sizing", "plant", "valid")
     OUTD.mkdir(parents=True, exist_ok=True)
@@ -84,6 +93,11 @@ def main(mode):
         assert sz["passed"], "the noise-free sizing check has not passed: the plant may not run (T2 §3.1)"
     if mode == "valid":
         assert (OUTD / "c11true_plant.json").exists(), "the plant runs before the validation (T2 §3.1)"
+        if not plant_caught(json.loads((OUTD / "c11true_plant.json").read_text())):
+            stub = DS.SET == "fresh_stub" and os.environ.get("T2_STUB_NOCOMMIT") == "1"   # tests only
+            assert stub, "the C11 true-lag plant was NOT caught: the gate is broken, STOP (T2 §3.1, A6.2)"
+            print("STUB: plant not caught on capped stub inputs; a real run STOPS here (T2 §3.1, A6.2). The validation "
+                  "runs below only to exercise the code path.", flush=True)
     pl = D.load_plan()
     cands = [c for c in pl["candidates"] if c["kind"] == "allen_on" and c["valid"]]
     by_box = {}
@@ -128,7 +142,9 @@ def main(mode):
         res["registered_prediction_4se"] = bool(all(res[f"{d}_true"]["z"] >= 4 for d in ("H1", "L1")))
     else:
         res["passed"] = bool(all(res[f"{d}_true"]["within_3se"] for d in ("H1", "L1")))
-    out_f.write_text(json.dumps(res, indent=1, default=float))
+    tmp = out_f.with_suffix(".tmp")                       # atomic (A6.4): an output that exists is complete
+    tmp.write_text(json.dumps(res, indent=1, default=float))
+    os.replace(tmp, out_f)
     print(json.dumps({k: v for k, v in res.items() if k != "rows"}, indent=1, default=float))
 
 

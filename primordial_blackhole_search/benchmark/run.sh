@@ -1,7 +1,20 @@
 #!/bin/bash
 # Launch one benchmark step detached, under the Bridge limits (PLAN.md): nice 15, 2 threads, a pause-and-alert guard
 # (job_guard.sh: never kills; memory footprint (top MEM, not RSS) > ~4 GB is inform only; disk < 5 GB or memory pressure pauses, then auto-resumes). Usage: benchmark/run.sh <name> <python args...>   e.g. benchmark/run.sh fetch benchmark/fetch.py fetch
-# Writes state/<name>.pid and state/<name>.log. Stop with benchmark/stop.sh <name> (or touch state/PAUSE).
+# Writes state/<name>.pid and state/<name>.log. Stop with benchmark/stop.sh <name>, or for a clean stop between fetch units
+# touch the SET's own PAUSE flag: benchmark/state/PAUSE (tuning), benchmark/fresh_o3b/state/PAUSE (T2_SET=fresh_o3b),
+# benchmark/fresh_stub/state/PAUSE (the stub). A fresh-set job runs in the sandbox and cannot read the tuning tree, so
+# it sees only its own set's flag (T2 A6.8); fetch.py reads exactly DS.STATE / "PAUSE".
+#
+# T2 fresh stage, operator procedure after a pause, a power loss or any interrupted stage (T2 A6.4; §7: not an abort):
+#   1. Do not delete or edit anything under benchmark/fresh_o3b/ by hand.
+#   2. Re-launch the SAME stage through tools/guarded_launch.sh, at a clean HEAD, exactly as it was first launched
+#      (benchmark/t2_fresh.py <stage> [args]).
+#   3. t2_fresh.py logs "RESUME stage", then per step either "RESUME skip" (marker present, its recorded outputs hash
+#      unchanged), "RESUME adopted" (a complete write-once output without a marker, written after the stage started),
+#      or runs the step. Box loops and per-segment steps skip their own completed work.
+#   4. A "STOP (resume)" line names the step and the output that cannot be verified or adopted. That is a question for
+#      the Bridge, not something to fix by hand: report it before doing anything else.
 cd "$(dirname "$0")/.." || exit 1
 NAME=$1; shift
 S=benchmark/state; mkdir -p $S

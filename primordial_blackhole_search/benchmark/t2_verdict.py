@@ -21,6 +21,7 @@ import dataset as DS
 L_MAX, P = 128, 16
 T2 = D.OUT / "t2"
 GATES, VERDICT = T2 / "t2_gates.json", T2 / "t2_verdict.json"
+OVERLAP_BAND = "INCONCLUSIVE"  # A6.9, the Bridge's ruling (B): where §5's SURVIVES and DIES clauses both hold
 
 
 def context():
@@ -37,6 +38,35 @@ def context():
                                                     "dec_drift")}
     assert ctx["red"]["bg"] and ctx["red"]["fg"] and ctx["red"]["twin"], "bg / fg / twin not reduced"
     return ctx
+
+
+def verdict_inputs():
+    """Every file verdict() reads to recompute R (A6.5): context() + the full path's reduced rows."""
+    fs = [DS.MANIFEST, DS.STATE / "realbg" / "caught.json", DS.RESULTS / "oracle_snr.csv", DS.INJ, T2 / "full" / "reduced.json"]
+    fs += [RD.OUT / "reduced" / f"L{L_MAX}_{k}.npz" for k in ("bg", "fg", "twin", "null", "wrong", "dec_sg", "dec_train",
+                                                            "dec_drift")]
+    fs += [DS.SUB / "y1" / f"bg_k{k}.csv" for k in range(RD.N_SLIDES)]
+    return [f for f in fs if f.exists()]
+
+
+def sha_of(files):
+    import hashlib
+    return {str(f.relative_to(DS.ROOT)): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+
+
+def non_finite(obj, path=""):
+    """Key paths of every non-finite float in a json-able record (A6.8: the records keep bare Infinity/NaN tokens,
+    so each is listed explicitly)."""
+    out = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out += non_finite(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            out += non_finite(v, f"{path}[{i}]")
+    elif isinstance(obj, (float, np.floating)) and not np.isfinite(obj):
+        out.append([path, repr(float(obj))])
+    return out
 
 
 def full_rows():
@@ -106,17 +136,29 @@ def gates():
     g["P1_shortcut_reported"] = RD.gates_at(ctx, P, thr_c).get("P1")
     g["F1_wrong_full"] = f1_wrong_full(thr_c)
     assert g["F1_wrong_full"]["n"] > 0, "F1(b) full path: no wrong-template rows"
+    assert g["F1_wrong_full"]["n"] == g["main"]["F1_wrong"]["n"], \
+        f"F1(b): full-path n {g['F1_wrong_full']['n']} != shortcut n {g['main']['F1_wrong']['n']} (A6.8)"
     f2 = json.loads((T2 / "full" / "f2_full_eval.json").read_text())
     # the same computation on the same background, so the values must be EQUAL; == also holds when both are -inf (a
     # background too short for 1/day), where the earlier |a - b| test gave nan and failed (stub dry run, 2026-12-01)
     assert f2["thr_cascade"] == thr_c, f"F2 full-path threshold {f2['thr_cascade']} differs from {thr_c}"
     assert sorted(f2["families"]) == sorted(("dec_sg", "dec_train", "dec_drift")) and \
         all(e["n"] > 0 for e in f2["families"].values()), "F2 full path: a decoy family is missing or empty"
+    n_bgv = sum(c["kind"] == "bg" and c["valid"] for c in D.load_plan()["candidates"])
+    n_dec = min(DS.stub_cap("decoys"), n_bgv) if DS.stub_cap("decoys") else D.N_DECOY  # stub count cap (None outside fresh_stub): plan_fg's count
+    for fam in ("dec_sg", "dec_train", "dec_drift"):                     # A6.8: n = 200 on each path
+        assert g["main"][f"F2_{fam}"]["n"] == n_dec and f2["families"][fam]["n"] == n_dec, \
+            f"F2 {fam}: shortcut n {g['main'][f'F2_{fam}']['n']}, full n {f2['families'][fam]['n']}, want {n_dec} (A6.8)"
     g["F2_full"] = f2
     k1 = json.loads((T2 / "k1mt_gate.json").read_text())
     g["K1"] = k1["gate_p16"]
     g["Allen"] = RD.allen(L_MAX)
     g["C11_true"] = json.loads((T2 / "c11true_valid.json").read_text())
+    import coh2t_c11true as C11
+    plant = json.loads((T2 / "c11true_plant.json").read_text())         # A6.2: a missed plant is a STOP (§3.1)
+    g["C11_plant"] = dict(caught_reading_A=C11.plant_caught(plant), passed=C11.plant_caught(plant),
+                          z={d: plant[f"{d}_true"]["z"] for d in ("H1", "L1")},
+                          note="Reading A (3d83c19): caught = the registered gate fails, either detector outside 3 SE")
     g["N1"] = json.loads((D.OUT / "N1.json").read_text())
     g["C12"] = dict(stop_file=D.c12_stop_file(L_MAX).exists(), passed=not D.c12_stop_file(L_MAX).exists())
     g["V4_parity"] = dict(note="a tuning-set gate (inj 755), PASSED at worst rel 0.0, committed at f2885ec; recorded "
@@ -127,12 +169,35 @@ def gates():
     ok = dict(main=all(v.get("passed", True) for v in g["main"].values()), F1_wrong_full=g["F1_wrong_full"]["passed"],
               Allen_p16=all(v["passed"] for v in allen16.values()),
               F2_full=all(e["passed"] for e in f2["families"].values()), K1=g["K1"]["passed"],
-              C11_true=bool(g["C11_true"].get("passed")), N1=bool(g["N1"].get("passed")), C12=g["C12"]["passed"])
+              C11_true=bool(g["C11_true"].get("passed")), C11_plant=g["C11_plant"]["passed"],
+              N1=bool(g["N1"].get("passed")), C12=g["C12"]["passed"])
     g["passed_by_gate"], g["all_gates_passed"] = ok, all(ok.values())
+    g["input_sha256"] = sha_of(verdict_inputs())                         # A6.5: verdict() must read the same bytes
     g.update(model="Claude Opus 5.5", env=D.L.stamp())
+    g["non_finite_fields"] = non_finite(g)
     T2.mkdir(parents=True, exist_ok=True)
-    GATES.write_text(json.dumps(g, indent=1, default=float))
+    tmp = GATES.with_suffix(".tmp")                                      # atomic (A6.4)
+    tmp.write_text(json.dumps(g, indent=1, default=float))
+    __import__("os").replace(tmp, GATES)
     print(json.dumps(dict(passed_by_gate=ok, all_gates_passed=g["all_gates_passed"]), indent=1))
+
+
+def band_of(R, lo, hi):
+    """§5's three frozen conditions, evaluated separately and recorded, then resolved by A6.9."""
+    surv = bool(R >= 1.10 and lo > 1.00)
+    dies = bool(R < 1.00 or hi < 1.10)
+    side = "above" if R > hi else "below" if R < lo else None
+    if surv and dies:
+        band = OVERLAP_BAND               # A6.9: the bootstrap excludes its own point estimate; neither claim is licensed
+    else:
+        band = "SURVIVES" if surv else "DIES" if dies else "INCONCLUSIVE"   # the mirror (R < 1.00 < CI_lo) stays DIES
+    cond = dict(survives_clause=surv, dies_clause=dies, band=band, overlap=surv and dies,
+                mirror=bool(R < 1.00 and lo > 1.00), point_outside_ci90=side is not None, point_outside_side=side)
+    if side is not None:
+        cond["warning"] = (f"the point estimate R = {R:.4f} lies {side} its own 90 % bootstrap interval "
+                           f"[{lo:.4f}, {hi:.4f}]: the bootstrap disagrees with the point estimate, so the band "
+                           f"reading ({band}) is weakened (A6.9)")
+    return band, cond
 
 
 def verdict():
@@ -148,19 +213,38 @@ def verdict():
         assert stub, "a gate failed: T2 NOT PASSED, no verdict is computed (§7)"
         print("STUB: the gates failed, as expected on capped stub inputs; a real run stops here with 'T2 NOT PASSED' "
               "(§7). R is computed below only to exercise the code path: NOT a verdict.", flush=True)
+    ins = sha_of(verdict_inputs())                                      # A6.5: the bytes the gates were computed on
+    bad = sorted(k for k in set(ins) | set(g["input_sha256"]) if ins.get(k) != g["input_sha256"].get(k))
+    assert not bad, f"verdict inputs differ from those recorded by the committed gates: {bad[:5]} (A6.5)"
     ctx = context()
     rng = lambda: np.random.default_rng([20261126, L_MAX, P])           # the evaluate convention, same seed both sides
-    full = RD.evaluate_config(L_MAX, P, with_full_fg(ctx), rng())
-    short = RD.evaluate_config(L_MAX, P, ctx, rng())
+    full = RD.evaluate_config(L_MAX, P, with_full_fg(ctx), rng(), detail=True)
+    short = RD.evaluate_config(L_MAX, P, ctx, rng(), detail=True)
+    assert full["thr_cascade"] == g["thr_cascade"], \
+        f"verdict thr_cascade {full['thr_cascade']} != committed gates' {g['thr_cascade']} (A6.5)"
+    assert full["row_ids"] == short["row_ids"], "the two paths do not score the same rows"
     R, (lo, hi) = full["R_tune"], full["ci90"]
-    band = ("SURVIVES" if (R >= 1.10 and lo > 1.00) else "DIES" if (R < 1.00 or hi < 1.10) else "INCONCLUSIVE")
+    band, cond = band_of(R, lo, hi)
+    dR = full["boot"] - short["boot"]                                   # paired: identical rng, identical resamples
+    fd, sd = full["detected"], short["detected"]
+    ablation = dict(R=short["R_tune"], ci90=short["ci90"], d_cascade=short["d_cascade"],
+                    discordant_full_only=int((fd & ~sd).sum()), discordant_short_only=int((sd & ~fd).sum()),
+                    dR_point=R - short["R_tune"], dR_ci90=[float(np.quantile(dR, 0.05)), float(np.quantile(dR, 0.95))],
+                    note="reported only, no bar (A6.7): the paths differ only in fg scores; same bg, thresholds, Y1, "
+                         "rows and paired bootstrap replicates")
+    if cond["overlap"] or cond["mirror"]:                                 # A6.9: which segments carry R
+        cond["per_segment_R_leave_one_out"] = full["loo_R"]
     out = dict(R_fresh=R, ci90=[lo, hi], band=f"{band} (O3b out-of-era test; not an O3a replication)",
+               band_conditions=cond,
                d_cascade=full["d_cascade"], d_y1=full["d_y1"], thr_cascade=full["thr_cascade"], thr_y1=full["thr_y1"],
-               shortcut_ablation=dict(R=short["R_tune"], ci90=short["ci90"]),
+               shortcut_ablation=ablation, input_sha256=ins,
                gates_commit=git("log", "-1", "--format=%H", "--", rel).stdout.strip(),
                **(dict(stub_exercise_not_a_verdict=True, gates_passed=g["all_gates_passed"]) if stub else {}),
                model="Claude Opus 5.5", env=D.L.stamp())
-    VERDICT.write_text(json.dumps(out, indent=1, default=float))
+    out["non_finite_fields"] = non_finite(out)
+    tmp = VERDICT.with_suffix(".tmp")                                    # atomic (A6.4)
+    tmp.write_text(json.dumps(out, indent=1, default=float))
+    __import__("os").replace(tmp, VERDICT)
     print(json.dumps({k: v for k, v in out.items() if k != "env"}, indent=1, default=float))
 
 

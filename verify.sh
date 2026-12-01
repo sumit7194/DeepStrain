@@ -1513,6 +1513,13 @@ print(f"PASS  M11 ({f['n_segments']} O4a segments, T_bg {f['T_bg_yr']:.2f} yr; e
       f"{max(v['eps_at_rho_T'] for k, v in f['stats'].items() if 'bank' in k):.3f}; 4/4 looks UNINFORMATIVE)")
 PYEOFM11
 
+# T2 A6.9 (the Bridge's ruling (B), 2026-12-02): the verdict band function against §5's frozen signs, the overlap and the
+# mirror, with a planted wrong ruling that must be caught. No data.
+./primordial_blackhole_search/.venv/bin/python tools/t2_band_test.py > /tmp/t2_band_test.$$ 2>&1 \
+  && echo "PASS  T2 band self-test ($(tail -1 /tmp/t2_band_test.$$))" \
+  || { echo "FAIL  T2 band self-test"; cat /tmp/t2_band_test.$$; FAIL=1; }
+rm -f /tmp/t2_band_test.$$
+
 echo "========================================"
 [ $FAIL -eq 0 ] && echo "BLACKHOLE GATE: ALL GREEN" || echo "BLACKHOLE GATE: FAILURES"
 exit $FAIL

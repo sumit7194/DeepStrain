@@ -1064,9 +1064,7 @@ def n1():
     import torch
     pl = load_plan()
     segs = segments()
-    bgv = [c for c in pl["candidates"] if c["kind"] == "bg" and c["valid"]]
-    # the lightest bg box whose centre has a non-empty q range (Mc* >= 0.1741; the 15 lighter boxes wait for C19)
-    c = min([c_ for c_ in bgv if L.q_range(pl["mcs"][c_["tid"]]) is not None], key=lambda c_: pl["mcs"][c_["tid"]])
+    c = n1_candidate(pl)
     dev = L.pick_dev()
     sign = json.loads(DS.E1.read_text())["sign"]
     gr = grid(c["tid"], 384)
@@ -1098,6 +1096,39 @@ def n1():
     (OUT / "N1.json").write_text(json.dumps(res, indent=1))
     log(f"N1 {'PASS' if res['passed'] else 'FAIL'}: match {match:.7f}, peak rel diff {peak_rel:.1e} | "
         f"footprint {L.peak_footprint_mb()} MB")
+
+
+def n1_candidate(pl):
+    """N1's box: the lightest bg box whose centre has a non-empty q range (Mc* >= 0.1741; the 15 lighter boxes wait
+    for C19). Shared by n1 and n1_preflight so the pre-flight resolves exactly the grid N1 will load."""
+    bgv = [c for c in pl["candidates"] if c["kind"] == "bg" and c["valid"]]
+    return min([c_ for c_ in bgv if L.q_range(pl["mcs"][c_["tid"]]) is not None], key=lambda c_: pl["mcs"][c_["tid"]])
+
+
+def n1_preflight():
+    """T2 A6.1 pre-flight, run right after plan_bg (the earliest point N1's tid is known): resolve the source of
+    grid(tid, 384) as grid() will. A reused tuning file must pass the manifest check; an absent one is built in the
+    fresh tree at N1 (the registered reuse-or-build rule). A reused file that fails STOPS with 'N1 grid not in
+    manifest'. Writes <state>/t2_fresh/n1_preflight.json (write-once)."""
+    out = DS.STATE / "t2_fresh" / "n1_preflight.json"
+    assert not out.exists(), f"{out.name} exists: write-once"
+    c = n1_candidate(load_plan())
+    name = f"L384_tid{c['tid']:04d}.npz"
+    src = DS.TUNING_GRIDS / name
+    rec = dict(check="T2 A6.1 N1 grid pre-flight", tid=c["tid"], file=name, model="Claude Opus 5.5")
+    if DS.FRESH and src.exists():
+        try:
+            DS.check_grid(src)
+        except RuntimeError as e:
+            rec.update(source="reuse", passed=False, outcome="N1 grid not in manifest", error=str(e))
+        else:
+            rec.update(source="reuse", passed=True, outcome="resolves to a manifest entry")
+    else:
+        rec.update(source="build", passed=True, outcome="no tuning file of this name: grid() builds it at N1")
+    atomic_json(out, rec)
+    log(f"N1 pre-flight: {json.dumps(rec)}")
+    if not rec["passed"]:
+        raise SystemExit(f"STOP: N1 grid not in manifest ({name}): {rec['error']}")
 
 
 # ------------------------------------------------------------------ check (i), C17
@@ -2127,5 +2158,5 @@ if __name__ == "__main__":
         {"k2gates": k2gates, "k2prep": k2prep}[cmd](a[2], a[3], a[4])
     else:
         dict(plan=plan, golden=golden, prepseries=prepseries, vseries=vseries, run=run, calib=calib,
-             twinexact=twinexact, k1precheck=k1precheck, k1perfect=k1perfect, k1diag=k1diag, k2select=k2select, k2run=k2run, n1=n1, checki=checki, c19check=c19check, gridstats=gridstats, hashseries=hashseries, dropseries=dropseries, remaining=remaining,
+             twinexact=twinexact, k1precheck=k1precheck, k1perfect=k1perfect, k1diag=k1diag, k2select=k2select, k2run=k2run, n1=n1, n1_preflight=n1_preflight, checki=checki, c19check=c19check, gridstats=gridstats, hashseries=hashseries, dropseries=dropseries, remaining=remaining,
              status=status, c12arb=c12arb, plan_bg=plan_bg, plan_fg=plan_fg)[cmd](*[None if v == "-" else v for v in a[2:]])

@@ -4,7 +4,8 @@
   python benchmark/fetch.py fetch      # fetches every (ifo, gps) missing from benchmark/data/, then records sha256
 
 Each unit is one detector-segment, saved as float32 .npy and written atomically. State is in
-benchmark/state/fetch_state.json. Touch benchmark/state/PAUSE to stop cleanly between units, and re-run to resume.
+benchmark/state/fetch_state.json. Touch the set's own <root>/state/PAUSE (benchmark/state/PAUSE for tuning,
+benchmark/fresh_o3b/state/PAUSE for T2) to stop cleanly between units, and re-run to resume (run.sh names the same).
 Rules (PLAN.md, amended 2026-11-25 by the fleet rule "no hard cap may end a job"): below 5 GB free disk the fetch
 WAITS and alerts the Bridge, resuming at >= 6 GB; failed files are retried indefinitely with backoff 10/30/60 min
 (then every 60 min), never skipped, and the Bridge is alerted after 3 consecutive failures; it also yields while the

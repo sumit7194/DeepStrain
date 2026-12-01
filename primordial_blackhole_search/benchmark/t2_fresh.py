@@ -12,6 +12,7 @@ stage is inside the sandbox profile (dataset.py) and the launch guard.
 Commits required between stages (refused otherwise): the fetched manifest's sha256 before `inject` (and so before any
 Y0, Y1 or S2 step); the K1 gate before `fg`; the gates before `verdict` (t2_verdict.py enforces that one).
 """
+import hashlib
 import json
 import os
 import shutil
@@ -42,7 +43,8 @@ def log(msg):
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] T2FRESH {msg}", flush=True)
 
 
-def step(*args):
+def run(*args):
+    """One child process; a non-zero exit stops the stage."""
     t0 = time.time()
     log(f"START {' '.join(map(str, args))}")
     rc = subprocess.run([PY, "-u", *map(str, args)], env=ENV, cwd=B.parent).returncode
@@ -51,15 +53,96 @@ def step(*args):
         sys.exit(rc)
 
 
+# ---------------------------------------------------------------- per-step resume (A6.4; §7: a power loss is not an abort)
+STAGE = None
+_SEEN = set()
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def label_of(args):
+    return " ".join(Path(a).name if isinstance(a, Path) else str(a) for a in args)
+
+
+def marker(label):
+    return MARK / "steps" / STAGE / (label.replace(" ", "__").replace("/", "_") + ".json")
+
+
+def parses(path):
+    """A complete output: json loads, or a csv with a header row and at least one data row."""
+    try:
+        if path.suffix == ".json":
+            json.loads(path.read_text())
+        elif path.suffix == ".csv":
+            with open(path) as f:
+                assert f.readline().strip() and f.readline().strip()
+        return True
+    except Exception:  # noqa: BLE001  (any parse failure means: not a complete output)
+        return False
+
+
+def step(*args, once=(), outs=(), done=None, check=None):
+    """A stage step with a per-step marker. Skipped on re-launch only when its marker exists and every recorded output
+    still hashes to the marker. A write-once step (`once`: its write-once outputs; `done`: a predicate for a step whose
+    write-once nature is a state change) whose output exists WITHOUT a marker (an interruption between the atomic write
+    and the marker) is adopted only if each output parses, was written after this stage first started, and passes
+    `check`; otherwise the stage STOPS and says why. `outs` are extra files hashed into the marker."""
+    label = label_of(args)
+    assert label not in _SEEN, f"step label {label!r} repeats in stage {STAGE}: markers would collide"
+    _SEEN.add(label)
+    mk = marker(label)
+    recorded = list(once) + list(outs)
+    if mk.exists():
+        rec = json.loads(mk.read_text())
+        bad = [f for f, h in rec["sha256"].items() if not (DS.ROOT / f).exists() or sha(DS.ROOT / f) != h]
+        if bad:
+            raise SystemExit(f"STOP (resume): step {label!r} is marked done but {bad} changed or vanished since; "
+                             "inspect it, nothing is re-run over it (A6.4)")
+        log(f"RESUME skip {label} (marked done {rec['at']}{', adopted' if rec.get('adopted') else ''})")
+        return
+    exists = [Path(f) for f in once if Path(f).exists()]
+    if exists or (done is not None and done()):
+        started = float((MARK / f"{STAGE}.started").read_text().split()[0])
+        why = [f"{f.name} missing" for f in map(Path, once) if not f.exists()]
+        why += [f"{f.name} does not parse" for f in exists if not parses(f)]
+        why += [f"{f.name} predates this stage's start" for f in exists if f.stat().st_mtime < started]
+        if not why and check is not None:
+            ok, msg = check()
+            why += [] if ok else [msg]
+        if why:
+            raise SystemExit(f"STOP (resume): step {label!r} has write-once output without a done marker, and it "
+                             f"cannot be adopted: {why}. Inspect; do not delete fresh outputs by hand (A6.4)")
+        write_marker(mk, label, recorded, adopted=True)
+        log(f"RESUME adopted {label}: its complete output existed without a marker (A6.4)")
+        return
+    run(*args)
+    if check is not None:
+        ok, msg = check()
+        assert ok, f"step {label!r}: {msg}"
+    write_marker(mk, label, recorded, adopted=False)
+
+
+def write_marker(mk, label, files, adopted):
+    mk.parent.mkdir(parents=True, exist_ok=True)
+    rec = dict(label=label, at=time.strftime("%Y-%m-%d %H:%M:%S"), adopted=adopted,
+               sha256={str(Path(f).relative_to(DS.ROOT)): sha(f) for f in map(Path, files)})
+    tmp = mk.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, indent=1))
+    os.replace(tmp, mk)
+
+
 def left(kinds):
     return int(subprocess.run([PY, str(B / "coh2t_drive.py"), "remaining", L, kinds], env=ENV, cwd=B.parent,
                               capture_output=True, text=True, check=True).stdout.strip())
 
 
 def run_kinds(kinds):
+    """Box loops resume by themselves (completed boxes are skipped), so they carry no step marker."""
     n0, k = left(kinds), 0
     while (n := left(kinds)) > 0:
-        step(B / "coh2t_drive.py", "run", L, kinds, RECYCLE)
+        run(B / "coh2t_drive.py", "run", L, kinds, RECYCLE)
         assert left(kinds) < n, f"{kinds}: a sub-run made no progress"
         k += 1
     log(f"{kinds}: all {n0} boxes done in {k} sub-runs")
@@ -98,7 +181,31 @@ def segs():
     return DS.segments()
 
 
+INHERITED_REFUSED = ("COH2T_OUTDIR", "COH2T_FULL_OUT", "COH2T_BOXES")   # A6.8: writer and reader must not be split
+
+
+def preamble(stage):
+    """Checks at every stage start, before any step: no inherited output-path override (A6.8); the code at HEAD is the
+    step-4 lock commit's (A6.6)."""
+    bad = [v for v in INHERITED_REFUSED if v in os.environ]
+    if bad:
+        raise SystemExit(f"REFUSED: {bad} set in the launching environment; a fresh stage takes no output-path override "
+                         "(A6.8). Unset it and re-launch.")
+    import t2_lock as LK
+    h = LK.lock_commit()
+    moved = LK.code_moved(h)
+    if moved:
+        raise SystemExit(f"REFUSED: code changed since the step-4 lock commit {h[:12]}: {moved[:8]} (A6.6)")
+    seedrec = ""
+    if ORDER.index(stage) > ORDER.index("inject"):                     # A6.3: every stage that reads the table
+        import injections as I
+        rec = I.table_check()
+        seedrec = f"; injections.csv seed {rec['seed']} and sha256 {rec['table_sha256'][:12]} verified"
+    log(f"PREAMBLE ok: lock commit {h[:12]}, code unchanged since; no inherited override{seedrec}")
+
+
 def main():
+    global STAGE
     assert DS.SET in ("fresh_o3b", "fresh_stub"), "t2_fresh runs on a fresh set (T2_SET=fresh_o3b)"
     a = sys.argv[1:]
     stage = a[0]
@@ -114,27 +221,40 @@ def main():
         assert (MARK / prev).exists(), f"stage {stage}: stage {prev} has not finished"
     free = shutil.disk_usage(B).free / 1e9
     assert free >= NEED_GB[stage] * MARGIN, f"stage {stage}: free disk {free:.1f} GB < {NEED_GB[stage]} x {MARGIN} GB"
+    preamble(stage)
+    STAGE = stage
+    st = MARK / f"{stage}.started"
+    if not st.exists():
+        MARK.mkdir(parents=True, exist_ok=True)
+        st.write_text(f"{time.time()} {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    else:
+        log(f"RESUME stage {stage} (first started {st.read_text().split(maxsplit=1)[1]})")
+    T2 = DS.RESULTS / "coh2t" / "t2"
+    CS = DS.STATE / "coh2t"
     if stage == "init":
-        step(B / "fetch.py", "fresh_init")
+        step(B / "fetch.py", "fresh_init", once=[DS.MANIFEST])
     elif stage == "fetch":
         step(B / "fetch.py", "fetch")
         man = json.loads(DS.MANIFEST.read_text())
         assert len(man["sha256"]) == 2 * len(man["test"]), "fetch incomplete"
     elif stage == "inject":
         assert committed(DS.MANIFEST), "commit the fetched manifest (sha256) first: §1, before any Y0 / Y1 / S2 step"
-        step(B / "injections.py", "table", "--lock", a[1])
+        step(B / "injections.py", "table", "--lock", a[1], once=[DS.INJ], outs=[DS.STATE / "seed.json"])
     elif stage == "y1bg":                                                      # 6(a)
         step(B / "y1_bank.py", "noise")
-        step(B / "y1_bank.py", "submit_bg")
+        step(B / "y1_bank.py", "submit_bg", once=[DS.SUB / "y1" / "bg_phase.json"])
         publish_y1("noise_*.npz")
     elif stage == "stage1bg":
         for g in segs():
             for det in ("H1", "L1"):
                 if not (DS.STATE / "realbg" / f"gates_{det}_{g}.json").exists():
                     step(B / "realbg_cascade.py", "gates", det, g)
-        step(B / "realbg_cascade.py", "caught_bg")
+        step(B / "realbg_cascade.py", "caught_bg", once=[DS.STATE / "realbg" / "caught_bg.json"])
     elif stage == "s2bg":                                                      # 6(b): bg, twin, Allen (A2)
-        step(B / "coh2t_drive.py", "plan_bg")
+        step(B / "coh2t_drive.py", "plan_bg", once=[CS / "plan_bg.json"])
+        step(B / "coh2t_drive.py", "n1_preflight", once=[MARK / "n1_preflight.json"],     # A6.1: earliest point
+             check=lambda: (json.loads((MARK / "n1_preflight.json").read_text())["passed"],
+                            "STOP: N1 grid not in manifest (A6.1)"))
         step(B / "coh2t_drive.py", "prepseries")
         step(B / "coh2t_drive.py", "hashseries")
         step(B / "coh2t_drive.py", "vseries")
@@ -142,27 +262,29 @@ def main():
         run_kinds("allen_off,allen_on,allen_fail")
         step(B / "coh2t_reduce.py", "reduce", L)
         for mode in ("sizing", "plant", "valid"):
-            step(B / "coh2t_c11true.py", mode)
+            step(B / "coh2t_c11true.py", mode, once=[T2 / f"c11true_{mode}.json"])
     elif stage == "k1":                                                        # 6(c): before any fg (A2)
         step(B / "coh2t_drive.py", "dropseries")                               # disk (b): hash-recorded in s2bg
-        step(B / "coh2t_k1mt.py", "size")
-        rs = json.loads((DS.RESULTS / "coh2t" / "t2" / "k1mt_sizing.json").read_text())
+        step(B / "coh2t_k1mt.py", "size", once=[T2 / "k1mt_sizing.json"])
+        rs = json.loads((T2 / "k1mt_sizing.json").read_text())
         for r in range(rs["r"][0], rs["r"][1] + 1):
             step(B / "coh2t_k1mt.py", "loop", r)
-        step(B / "coh2t_k1mt.py", "gate")
+        step(B / "coh2t_k1mt.py", "gate", once=[T2 / "k1mt_gate.json"])
         for f in (DS.STATE / "coh2t" / "k1").glob("pyc_*.npy"):               # disk (b): the last FIR realisation
             f.unlink()
     elif stage == "fg":                                                        # 6(d)
-        assert committed(DS.RESULTS / "coh2t" / "t2" / "k1mt_gate.json"), "commit the fresh K1 gate first (6c)"
+        assert committed(T2 / "k1mt_gate.json"), "commit the fresh K1 gate first (6c)"
         step(B / "oracle_snr.py")                                              # Y0
         step(B / "y1_fgdrive.py")                                              # Y1-fg
         step(B / "y1_bank.py", "submit")                                       # asserts the bg part (A3.4)
         publish_y1("fg_*.json")
         step(B / "realbg_cascade.py", "caught")                                # asserts the bg part (A3.4)
-        step(B / "coh2t_drive.py", "plan_fg")                                  # append-only (A2)
+        step(B / "coh2t_drive.py", "plan_fg",                                  # append-only (A2): write-once as a state
+             done=lambda: json.loads((CS / "plan.json").read_text())["summary"].get("phase") != "bg")
         step(B / "coh2t_drive.py", "prepseries")                               # rebuilt, every hash checked
         run_kinds("fg,null,wrong")                                             # shortcut
-        step(B / "coh2t_drive.py", "calib", L)                                 # C6, from the shortcut fg pass (A2)
+        step(B / "coh2t_drive.py", "calib", L,                                 # C6, from the shortcut fg pass (A2)
+             once=[DS.RESULTS / "coh2t" / f"L{L}" / "decoy_calibration.json"])
         run_kinds("dec_sg,dec_train,dec_drift")                                # F2 shortcut
         step(B / "coh2t_drive.py", "n1")
         step(B / "coh2t_drive.py", "dropseries")                               # disk (b): the full path needs strain only
@@ -172,9 +294,9 @@ def main():
         step(B / "coh2t_full.py", "reduce")
         step(B / "coh2t_full.py", "evaluate")
     elif stage == "gates":
-        step(B / "t2_verdict.py", "gates")
+        step(B / "t2_verdict.py", "gates", once=[T2 / "t2_gates.json"])
     elif stage == "verdict":
-        step(B / "t2_verdict.py", "verdict")
+        step(B / "t2_verdict.py", "verdict", once=[T2 / "t2_verdict.json"])
     done(stage)
 
 
