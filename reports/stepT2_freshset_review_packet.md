@@ -1,0 +1,75 @@
+# T2 fresh-set code: review packet (for the Bridge; the reviewer gets the plan, the diff and the acceptance list only)
+
+*DeepStrain [Claude Opus 5.5], 2026-12-01. A living document: the stub results and the review's findings are appended.*
+
+## What is under review
+
+- Plan: `reports/stepT2_freshset_plan.md` (9260c23, with the rulings in §7).
+- Acceptance list: `reports/stepT2_freshset_acceptance.md`.
+- Amendments A1–A4: `reports/stepT2_registration.md` on branch `t2-f2-both-paths`, pushed.
+- Code on main, from 604d076 onwards:
+  - `dataset.py`, `t2_fresh.py`, `t2_verdict.py`, `coh2t_full.py`, `t2_grids.py`, `t2_stub.py`,
+    `t2_transients.py`;
+  - the routed step-6 modules;
+  - tools: `t2_paths_test.py`, `t2_sandbox_test.sh`, `t2_disk_test.sh`, `t2_n1_test.py`;
+  - `guards_test.sh`.
+
+## Evidence
+
+| Check | Result | Record |
+|---|---|---|
+| Static path check (19 step-6 modules) + plant | 0 violations; the plant is caught; the clean copy passes | `tools/t2_paths_test.py` |
+| Sandbox outer layer, 8 plants | 8/8: C-level reads and writes of tuning paths fail; controls succeed | `tools/t2_sandbox_test.out` |
+| Disk refusal, 5 plants | 5/5 (exit 8 without a numeric need or below need × 1.2; a small need starts) | `tools/t2_disk_test.out` |
+| Guard suite (reworked test 2) | ALL GREEN | `benchmark/guards_test.out` |
+| A4 count check, both ways | 6/6 | `tools/t2_n1_test.out` |
+| Tuning regression: `evaluate 128` | identical to the committed evaluate.json except the env stamp (twice; the third run, at f88c0df, is pending) | `results/coh2t/t2/regress_tuning_evaluate.json` |
+| Tuning plan.json / injections.csv regenerated | byte-identical, after each refactor and after A4 | session record |
+| Grid reuse | 2,927-file sha256 manifest; 20-tid rebuild arrays- AND bytes-identical | `t2_grid_manifest.json`, `grid_rebuild.json` |
+| V4 parity (tuning gate) | PASSED, worst relative 0.0 | `results/coh2t/t2/v4parity/v4parity.json` |
+| Stub dry run | see below | `state/t2stubB_*.log` |
+
+## Dry-run findings: faults the stub found that the tuning set could not show
+
+1. **Stub shape (test lesson).** Shared noise series across segments tie the Y1 statistics exactly, and the plan's
+   assert rightly refused. A stub must have a distinct series per (segment, detector).
+2. **The n1 position/count assert (A4, real).** n1 is a position, and Y1's 5-decimal stats make a tie at it likely
+   on any new data. The tuning set passed by one rounding step. It would have aborted 6(b) on O3b. Fixed
+   assert-only, with two-way plants.
+3. **Stale-hash cleanup (my process slip).** I committed during a stub run. The launch guard then refused the next
+   stage, as designed, and also refused the driver's cleanup. The tree was deleted by hand. The cleanup now uses the
+   current HEAD, and I make no commits during a run.
+4. **Series rebuild after dropseries (real).** `load_ww` ran prep only when rows were missing, but dropseries keeps
+   them. Step T had worked around this with a one-off script, and the T2 runbook inherited the gap; it would have
+   aborted 6(d). Fixed in f88c0df: rebuild when the series is missing, sha256-checked. A dedicated test and its plant
+   are added.
+
+## Limits of the stub, and what covers each at full size (the Bridge's item)
+
+- **Count caps** (Y1 templates 6, candidates 12 per kind, Allen 6, decoys 4, K1 40 samples from R = 1, one
+  injection realisation) cannot exercise full-size behaviour.
+- **Memory:** covered by the recycled-engine re-measure (group peak 6.15 GB) and the tuning K1 run (≤ 3,977 MiB
+  per realisation).
+- **K1 slot exhaustion and index ranges:** `coh2t_k1mt.py size` applies erratum 3's rule to the fresh plan before
+  any noise (A3.1). It is the same counting as `t2_checks/k1mt_exhaust.py` on the tuning set.
+- **Run time:** the measured tuning costs (Y1-bg 28.3 h, S2 ≈ 29 h, K1 ≈ 24 h, full path 15.2 s per candidate).
+- **Unchanged code at full size:** the tuning regression and the byte-identical plan and table.
+- **New code paths with NO full-size cover before the real run:**
+  - `plan_bg`/`plan_fg` at full candidate counts (exercised only capped; the append-only assert guards them);
+  - the full-path decoys and drift sweep at full count (cost-piloted at 45 candidates);
+  - `t2_verdict` on real-size inputs (its R path is the regression-tested evaluate_config).
+
+## Disk
+
+- Measured at tuning scale: fresh peak ≈ 8.5 GB in the fg stage (strain + series + outputs), ≈ 10 GB with margin.
+- Tuning transients freed (Sumit's word): K1 FIR series regenerated bit-for-bit 48/48, then deleted; k2diag backed up
+  to the Air (240/240 checksums on both sides), then deleted.
+- Stub trees are deleted after every attempt, with free space logged.
+
+## Notes for the Bridge
+
+- **Inside 6(d), the order was changed for disk.** The shortcut fg/null/wrong runs come first, then calib, the
+  shortcut decoys and N1, then dropseries, then the full path fg/wrong and the full decoys and sweep. A2's text lists
+  the full-path fg before calib. No information flows differently: calib reads only the shortcut fg pass. Every
+  gate is still computed before R.
+- **Y1's T_REF on O3b** = fresh test[0] (A3.3).

@@ -71,7 +71,7 @@ SUB = DS.SUB / "y1"
 MAN = json.loads(DS.MANIFEST.read_text())
 T_REF = MAN["test"][0]
 MCS = bd.bank_mcs(SPACING)
-MCS = MCS[:DS.stub_cap("y1_templates")]  # stub count cap (None outside fresh_stub: the whole bank)
+MCS = MCS[::len(MCS) // DS.stub_cap("y1_templates")][:DS.stub_cap("y1_templates")] if DS.stub_cap("y1_templates") else MCS  # stub count cap: evenly spaced over the bank (the first few are all below the population, so no box would have a q range); None outside fresh_stub
 BASE = sample_params(np.random.default_rng(0))
 
 
