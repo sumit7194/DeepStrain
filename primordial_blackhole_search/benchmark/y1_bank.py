@@ -71,6 +71,7 @@ SUB = DS.SUB / "y1"
 MAN = json.loads(DS.MANIFEST.read_text())
 T_REF = MAN["test"][0]
 MCS = bd.bank_mcs(SPACING)
+MCS = MCS[:DS.stub_cap("y1_templates")]  # stub count cap (None outside fresh_stub: the whole bank)
 BASE = sample_params(np.random.default_rng(0))
 
 
