@@ -98,8 +98,12 @@ def free_gb():
 
 
 def regression_fetch_running():
-    ps = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
-    return any("fetch_test_segments.py" in ln and "grep" not in ln for ln in ps.splitlines())
+    """pgrep, not ps: /bin/ps is setuid and macOS refuses to exec it inside any sandbox-exec profile (T2 stub attempt
+    13, 2026-12-02). Argument list, no shell, so no command line here carries the pattern; pgrep excludes itself."""
+    r = subprocess.run(["/usr/bin/pgrep", "-f", "fetch_test_segments.py"], capture_output=True, text=True)
+    if r.returncode not in (0, 1):
+        raise RuntimeError(f"pgrep rc {r.returncode}: {r.stderr.strip()}")
+    return r.returncode == 0
 
 
 def download(url, dest, honour_pause=True):
