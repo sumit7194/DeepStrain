@@ -1,0 +1,7 @@
+ok   (i) tie at n1: old assert fails: False
+ok   (i) tie at n1: new check passes: True
+ok   (ii) one candidate missing from the re-derived set: new check fails: False
+ok   (ii') one extra re-derived candidate: new check fails: False
+ok   (iii) no tie: old passes: True
+ok   (iii) no tie: new passes: True
+6 passed, 0 failed (of 6)

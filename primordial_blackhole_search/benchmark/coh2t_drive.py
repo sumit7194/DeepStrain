@@ -131,6 +131,13 @@ def y1_triggers(h, lv_src, g):
     return keep, t[keep], net[keep]
 
 
+def bg_count_ok(n_rederived, st):
+    """T2 A4: the re-derived bg candidate count must equal the count caught selected (triggers ABOVE thr1 = bg[n1]),
+    which is n1 minus any tie at position n1, so never above n1. Step T's assert compared with n1 itself."""
+    n_caught = sum(len(v) for v in st["candidates"].values())
+    return n_rederived == n_caught and n_caught <= st["n1"]
+
+
 def _bg_candidates(segs, st):
     """plan's bg part, verbatim: Y1's bg triggers above thr1, reproduced from the bins and checked against caught.json."""
     import csv
@@ -159,7 +166,10 @@ def _bg_candidates(segs, st):
                 cands.append(dict(kind="bg", k=k, i=i, iL=(i + k) % 24, i_c=m, tid=tid, y1=s_csv,
                                   valid=bool(EDGE_LO <= m <= EDGE_HI),
                                   bin102=int(np.floor((t_csv - segs[i]) * FS / 102))))   # caught()'s own formula
-    assert len(cands) == st["n1"], (len(cands), st["n1"])
+    # caught's candidates are the slides' triggers ABOVE thr1 = bg[n1]; n1 is a position, so with a tie at it (stats are
+    # written to 5 decimals; ~1.3 triggers per 1e-5 at the tuning threshold) there are fewer than n1. Compare with the
+    # count caught itself selected; the per-(slide, segment) check below still demands exact agreement.
+    assert bg_count_ok(len(cands), st), (len(cands), sum(len(v) for v in st["candidates"].values()), st["n1"])
     want = {key: sorted(v) for key, v in st["candidates"].items()}
     got = {}
     # caught.json floors the 0.1-ms-rounded CSV time, so a merger exactly on a 102-sample boundary sits one bin low
