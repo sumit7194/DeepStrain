@@ -429,13 +429,36 @@ Code is pinned to the commit where each file last changed. **All new T2 code is 
 5. Sumit's go on the fresh stage, via the Bridge (cost over 3 days).
 6. O3b fetch; the SHA-256 manifest committed. Then, in this order:
    - (a) Y1-bg (stage-1 background candidates);
-   - (b) S2 on the background side: bg, the twin, F2 decoys on both paths (A1) and the Allen families;
+   - (b) S2 on the background side: bg, the twin and the Allen families (F2 decoys moved to (d) by A2);
    - (c) the fresh matched-time K1. It needs only the twin and background side (twin candidate times and their v),
      no foreground. Its result is committed;
-   - (d) THEN Y0, Y1-fg and S2 on the foreground side: fg on the full path, F1 on both paths, P1, and K2 as a report.
+   - (d) THEN Y0, Y1-fg and S2 on the foreground side: fg on the full path, F1 on both paths, P1, and K2 as a report;
+     then the C6 calibration, then the F2 decoys on both paths and the drift-plant sweep (A1, A2).
 7. **Unblinding order (Neon 8):** every non-verdict gate (K1, Allen, C11 true and peak, F1 both paths, F2 both paths, N1, P1,
    C12, V4 parity) is computed and committed BEFORE R_fresh or the §5 verdict is computed.
 8. R_fresh, the bootstrap and the verdict; then the grading of §8.
+
+**Amendment A2 (2026-12-01; the Bridge's ruling (A); before the step-4 commit; no fresh data exists, and there is
+no F2 number on any fresh data). The F2 decoys move from 6(b) to 6(d).**
+- **Why, and why it is forced:** C6 is unchanged in T2. It sets the decoy amplitude target to the median
+  signal-only plain value of the caught fg injections. The code enforces that order: `coh2t_drive.calib` asserts
+  "run fg, then calib, before dec_sg / dec_train". So the decoys cannot run before the fg pass without changing
+  C6. As written, 6(b) conflicted with C6. The move is mechanical, not driven by any result.
+- **What the decoys depend on is injection recovery, not the search observation.** The C6 target is a statistic of
+  injected signals' own recovered values (their signal-only plain network value), computed before any threshold or
+  any R. It contains no background-versus-foreground comparison and no R_fresh. So nothing about the result can leak
+  into a control's design.
+- **Unchanged:**
+  - K1 (6c) still precedes any foreground step, and its result is committed before 6(d) begins.
+  - Every gate is still computed and committed before R_fresh or the verdict (§6 step 7).
+  - The bars, the statistic and C6 itself.
+- **Plan construction follows from this.** The fresh plan is built in two append-only phases:
+  - `plan_bg`: bg, twin and the Allen families, before Y1-fg exists;
+  - `plan_fg`: fg, null, wrong, then the decoys.
+  - The bg-side records are asserted byte-identical before and after the fg append. A deliberately reordered
+    append is planted, and it must trip the assert.
+- **Rejected (B):** freezing the C6 target at step T's tuning value would put a tuning-derived constant on O3b noise,
+  which is exactly what C6 avoids.
 
 ## 7. Terminal rules, fixed now
 
