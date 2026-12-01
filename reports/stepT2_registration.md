@@ -129,7 +129,7 @@ noise era (O3b). It is **not an O3a replication** of the tuning-set result.
 
 **C-D. F2 decoys stay on the shortcut,** the stricter must-fail path (§2 of rev 1). The C6 amplitude rule is unchanged.
 
-**C-D, amendment A1 (2026-12-01; approved by the Bridge as drafted at aa1fb25, plus one reported number; the Bridge's control-gate rule; before the step-4 commit, no O3b data, no F2
+**C-D, amendment A1 (2026-12-01; approved by the Bridge as drafted at aa1fb25, plus one reported number; revised as A1.2 after the cost pilot, the Bridge's ruling; the Bridge's control-gate rule; before the step-4 commit, no O3b data, no F2
 number on any path under T2). F2 runs on BOTH paths.**
 - **The rule it applies** (the Bridge, from tabula §215b): every pass/fail gate the target is read under also runs in
   each control's runner, with the same code and thresholds, or it is listed as target-only with a reason.
@@ -149,15 +149,31 @@ number on any path under T2). F2 runs on BOTH paths.**
   - *Full path:* as C-A. The decoy is added to raw strain, and the segment is conditioned from scratch
     (`detect_loud_glitches`, `lowmem_psd.estimate_psd`, `calc_filt_psd_variation` with `coh2t.V_ARGS`), then
     scored by the unchanged engine. This is the same code as the fg full path.
-  - *Self-created gates:* F1's rule applies unchanged. A decoy that creates a gate in either detector within its
-    scoring window, where the same segment's uninjected noise has none, counts as a pass (it adds to `passes`).
-    - This is the conservative direction, and it keeps one rule across the full-path must-fail controls.
-    - If a family fails on self-gates alone, that is a failure; there is no rescue.
-    - Self-gated counts are reported per family and per path.
-    - *Reported, not a gate (the Bridge's addition on approval):* per family on the full path, the pass count
-      scored "gates as they fall", where a self-gated decoy counts as not detected, beside the conservative count.
-      If F2 fails only through self-gating, the pair shows whether the failure is a real weakness or the
-      conservative rule biting. **The reading stays FAIL either way; no rescue.**
+  - *Scoring on the full path (revision A1.2, the Bridge's ruling 2026-12-01, after the cost pilot):* each decoy
+    is scored **exactly as the target is**: its own gates, its full-path score, the same threshold. There is no
+    special count for self-created gates. A decoy that is partly gated, but whose remainder still crosses the
+    threshold, is a pass.
+    - *Reported, not gates:* per family, the conservative count (a self-created gate in the snippet counts as a
+      pass), and the self-gate rate. A self-created gate is a gate in the decoy's own list inside its 512-s snippet,
+      widened by 0.5 s, with no gate of the segment's uninjected noise list within 0.5 s of it.
+    - **F1 keeps its conservative rule (C-C).** Real-looking injections did not self-gate in the pilot (fg 0 of 3).
+    - **Disclosure: this rule was changed AFTER the cost pilot's log showed self-gate counts.** The pilot ran 12
+      tuning-set candidates (3 each of dec_sg, dec_train, dec_drift, fg) on the full path, at 8525771. Its outputs
+      were deleted unread, and no F2 score on either path was read. The log line per candidate printed the
+      self-gate count: dec_sg 3 of 3 self-gated (one gate per detector each), dec_train 3 of 3 (2–7 per detector),
+      dec_drift 0 of 3, fg 0 of 3.
+    - **Why the rule changed.** C6 scales each decoy until its decoy-only plain value equals the median caught
+      signal's. Sine-Gaussians barely match chirp templates, so the scales are huge. Step T's shortcut outputs
+      give: dec_sg median 2,027× unit, 45 % above 10⁴×, up to ~10¹⁰×; dec_train median 39×; 98 % of both above 10×.
+      In raw strain these are enormous transients, which PyCBC autogating removes. Under the conservative rule, F2
+      (i) and (ii) would fail by construction, near 100 %, on any data. A must-fail control that cannot pass
+      certifies nothing. The earlier text (6d2e798) counted a self-created gate as a pass. It is superseded and
+      kept in git.
+  - **Which path binds for which family (stated so a pass is not over-read):**
+    - **(i) and (ii): the SHORTCUT is the binding, stricter test, now shown by mechanism.** On the shortcut these
+      decoys are gated only with the noise's gates, so their full loudness reaches the filter. On the full path,
+      gating removes them. A full-path (i)/(ii) pass is therefore expected and is **NOT strong evidence**.
+    - **(iii): the FULL path is the binding test.** Only there are the PSD and v recomputed from the drifted strain.
 - **The bar.** Each family passes at ≤ 2 % on EACH path, under the primary statistic (χ² + v). Family (iii) is also
   reported without v on both paths. That figure is not a gate.
 - **The (iii)-without-v line on the full path is the FIRST test of v on drifts** (the Bridge's ruling, 2026-12-01).
@@ -169,6 +185,18 @@ number on any path under T2). F2 runs on BOTH paths.**
     line is then uninformative about v. It will be reported as uninformative, not as v working.
   - A strict excess without v is what would show v rejecting drifts. A pass fraction with v that EXCEEDS the one
     without v contradicts the expected direction and is reported as such.
+- **Drift-plant sweep (reported, not a gate; the Bridge's suggestion, approved 2026-12-01, fixed before any data).**
+  The registered drift range (a = 0.10–0.30) may leave the (iii)-without-v line at 0, and a line that cannot come out
+  non-zero cannot test v. So:
+  - amplitudes a ∈ {0.3, 0.6, 1.2, 2.4, 4.8};
+  - 50 drift decoys per amplitude: the first 50 dec_drift candidates by n, with their own times and durations;
+    only a changes;
+  - full path, scored as the target is, with v and without v, against the same threshold.
+  - **Expected, before data:** the pass fraction without v rises with a. At each a, with v ≤ without v.
+  - **Reading:** "v working on drifts" = the with-v fraction clearly below the without-v fraction at the amplitudes
+    where without v ≥ 10 %. If without v stays 0 even at a = 4.8, the sweep is **uninformative** and is reported that
+    way. A with-v fraction above the without-v one contradicts the expected direction and is reported as such.
+  - Cost: ≈ 1.1 h (pilot: 16.2 s per candidate).
 - **How a disagreement between the paths is read, fixed now:**
   - F2 passes only if all three families pass on both paths.
   - Shortcut passes, full path fails: **F2 FAILS (T2 NOT PASSED).** The target is read on the full path, so the full
@@ -177,14 +205,19 @@ number on any path under T2). F2 runs on BOTH paths.**
     data, as with F1. The shortcut stays registered for comparability with step T.
   - Reported, not a gate: per family, the paired count of decoys passing on one path only (shortcut-only,
     full-only). Diagnosis of any failure is reported, never used to rescue it.
-- **Cost:** measured on the tuning set before any run is asked for. The figure goes to the Bridge first. The only
-  existing figure is the fg full path, about 1 h for 218 injections (`stepT_k2_note.md`). It is not a decoy
-  measurement and is not used as one.
+- **Cost, measured (tuning-set pilot, 12 candidates, 2026-12-01):** 16.2 s wall per candidate (prep 12.5–15.0 s for
+  both detectors, engine 0.3–1.5 s). That is ≈ 2.7 h for the 600 decoys and ≈ 1.1 h for the drift sweep. Peak group
+  footprint was 5.58 GB (engine ~2.1 GB plus a pycbc child). The per-box MPS cache release is added and the peak
+  re-measured before any real run.
 - **Code:** written after K1 ends, when the pbh code freeze lifts. It is committed and named by hash at or before the
   step-4 commit (§4).
 - **Prediction, sealed with this amendment (the §8 seals are unchanged; this is an added gate):** P(F2 passes on
   the full path | it passes on the shortcut) ≈ 0.85. The likeliest failure is family (ii), through self-gating
   under the conservative rule.
+  - *That prediction was made under the superseded conservative rule and is kept as written.* **Under A1.2 (made
+    after seeing the pilot's self-gate counts, so not blind to them):** P(full-path (i) and (ii) pass) ≈ 0.95.
+    P(full-path (iii) passes) ≈ 0.9. P(F2 passes on the full path | it passes on the shortcut) ≈ 0.85. The
+    likeliest full-path failure is now (iii).
 
 **C-E. One configuration: L_max = 128, p = 16, fixed now** (§3.3). The other two p values are reported as ablations
 and are never chosen.
@@ -367,7 +400,7 @@ Code is pinned to the commit where each file last changed. **All new T2 code is 
 | V4 parity | ≤ 1e-6 relative to `coh2t_k2diag.py` V4 (6470eeb) on the reference injection | new; frozen by hash at step 4 (§6) |
 | F1 nulls | passes ≤ x*, Binomial(n, 1/1440) at 0.01 | `coh2t_reduce.evaluate_config` (3f3a60e) |
 | F1 wrong-template, BOTH paths | the same bar on each; a self-created gate in the scoring window adds to `passes` | as above + full path (new) |
-| F2 (i), (ii), (iii), BOTH paths (A1) | each pass fraction ≤ 2 % on each path; a self-created gate adds to `passes` on the full path; (iii) also reported without v | as above + full path (new; frozen by hash at step 4 (§6)) |
+| F2 (i), (ii), (iii), BOTH paths (A1) | each pass fraction ≤ 2 % on each path; full path scored as the target is (A1.2; the conservative self-gate count reported); (iii) also reported without v | as above + full path (new; frozen by hash at step 4 (§6)) |
 | P1 | median ρ̂/ρ_opt ≥ 0.90 per q stratum; ≥ 90 % of ρ_opt ≥ 15 pass the twin threshold; 11–14 band reported | as above |
 | N1 | float32/float64 match ≥ 0.9999 | `coh2t_drive.n1` (a63cb26) |
 | C12 | every box closure ≤ 3·10⁻⁴, or float64-arbitrated below it (§7) | `coh2t_drive` CLOSURE_MAX (a63cb26) |
