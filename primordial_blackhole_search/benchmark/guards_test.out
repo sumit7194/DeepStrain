@@ -1,0 +1,50 @@
+1. watchdog decision rule (no process touched)
+  PASS  swap 1000->1100: old absolute rule acted on this (OK)
+  PASS  swap 300->900 (+600 > +512) (PAUSE)
+  PASS  compressor 3000->4100 (+1100 > +1024) (PAUSE)
+1b. watchdog live: pause, resume, never kill
+  PASS  no pressure: target keeps running (running)
+  PASS  swap +5000 MB: target PAUSED (not killed) (paused)
+  PASS  pressure cleared: target RESUMED (running)
+  PASS  alerts written (paused + resumed) (2)
+1c. watchdog target validation (existing test)
+    watchdog target-validation tests
+      PASS  TARGET=''                    refusing non-numeric TARGET ''
+      PASS  TARGET='-1'                  refusing non-numeric TARGET '-1'
+      PASS  TARGET='-9'                  refusing non-numeric TARGET '-9'
+      PASS  TARGET='abc'                 refusing non-numeric TARGET 'abc'
+      PASS  TARGET='0'                   refusing TARGET <= 1
+      PASS  TARGET='1'                   refusing TARGET <= 1
+      PASS  TARGET='1213'                refusing TARGET 1213: cwd '/Users/sumit/Github/TheBridge' is not under /Users/sumit/Github/BlackHole
+    WATCHDOG GUARD: ALL GREEN
+2. job_guard via run.sh: pause, resume, inform, never kill
+  PASS  run.sh without LAUNCH_HASH refused (7)
+  PASS  footprint over a 1000-KB guide value: INFORM only, still running (running)
+  PASS  inform line logged (1)
+  PASS  free disk 9 GB (< 20): disk INFORM logged, still running (1/running)
+  PASS  level 2 (warn; the old rule paused on this): still running (running)
+  PASS  level 4 (critical): PAUSED (paused)
+  PASS  critical level raised a CRITICAL alert (1)
+  PASS  level back to 2 with memory free 50%: RESUMED (running)
+  PASS  memory free 30% (>= 25): still running (running)
+  PASS  memory free 20% (< 25): PAUSED (paused)
+  PASS  memory free 30% (hysteresis, < 35): still paused (paused)
+  PASS  memory free 40% (>= 35): RESUMED (running)
+  PASS  swap 6000->6400 MB (+400 <= 512): still running (running)
+  PASS  swap 6400 MB (> 6144): swap INFORM logged, no action (1)
+  PASS  swap 6600 MB (+600 > 512 over baseline): PAUSED (paused)
+  PASS  swap still rising: still paused (paused)
+  PASS  swap still for > 3 s (stale, high): RESUMED (running)
+  PASS  unreadable memory metric: PAUSED (fail safe) (paused)
+  PASS  metric readable again: RESUMED (running)
+  PASS  free disk 4 GB (< 5): PAUSED (paused)
+  PASS  free disk 5 GB (hysteresis, < 6): still paused (paused)
+  PASS  free disk 7 GB: RESUMED (running)
+  PASS  free disk 1 GB: paused (paused)
+  PASS  CRITICAL alerts: level 4, unreadable metric, disk 1 GB (3)
+  PASS  never killed: alive and resumed after every event (running)
+  PASS  stop.sh still stops a job by hand (dead)
+3. run.sh validation
+  PASS  non-numeric guide value refused (2)
+  PASS  zero guide value refused (2)
+GUARDS: ALL GREEN

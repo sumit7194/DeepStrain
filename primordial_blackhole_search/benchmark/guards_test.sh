@@ -45,16 +45,25 @@ bash /Users/sumit/Github/.claude-coordination/blackhole_watchdog_test.sh | sed '
 
 echo "2. job_guard via run.sh: pause, resume, inform, never kill"
 cd "$ROOT" || exit 1
+# run.sh now refuses unless LAUNCH_HASH passes the launch guard (the Bridge's fleet rule 2026-11-30), so the dummy job is
+# launched from a throwaway repo where it is committed; nothing in BlackHole's tree is touched or committed.
+TR=$(mktemp -d); TB=$TR/primordial_blackhole_search/benchmark; TS=$TB/state; mkdir -p "$TB" "$TR/tools"
+cp "$B/run.sh" "$B/job_guard.sh" "$B/stop.sh" "$B/dataset.py" "$TB/"; cp "$ROOT/../tools/launch_guard.py" "$TR/tools/"
+ln -s "$ROOT/.venv" "$TR/primordial_blackhole_search/.venv"
+printf 'import time\nwhile True: time.sleep(1)\n' > "$TB/guard_dummy.py"; printf 'state/\n' > "$TB/.gitignore"
+( cd "$TR" && git init -q && git config user.email t@t && git config user.name t && git add -A && git commit -qm guards )
+out=$(env -u LAUNCH_HASH "$TB/run.sh" guardrun "benchmark/guard_dummy.py"); check "run.sh without LAUNCH_HASH refused" "$?" 7
+export LAUNCH_HASH=$(git -C "$TR" rev-parse HEAD)
 SO="$S/guard_swap"; FO="$S/guard_free"; LO="$S/guard_level"; MO="$S/guard_memfree"
-rm -f "$SO" "$FO" "$LO" "$MO" "$S/guardrun.pid" "$S/guardrun.log"
+rm -f "$SO" "$FO" "$LO" "$MO"
 echo 6000 > "$SO"; echo 9 > "$FO"; echo 1 > "$LO"; echo 50 > "$MO"
 GUARD_SWAP_OVERRIDE_FILE="$SO" GUARD_FREE_OVERRIDE_FILE="$FO" GUARD_LEVEL_OVERRIDE_FILE="$LO" \
 GUARD_MEMFREE_OVERRIDE_FILE="$MO" GUARD_INTERVAL_S=1 GUARD_SWAP_STILL_S=3 BENCH_RSS_CAP_KB=1000 \
-  "$B/run.sh" guardrun "benchmark/state/guard_dummy.py" >/dev/null
-P=$(cat "$S/guardrun.pid"); sleep 5
+  "$TB/run.sh" guardrun "benchmark/guard_dummy.py" >/dev/null
+P=$(cat "$TS/guardrun.pid"); sleep 5
 check "footprint over a 1000-KB guide value: INFORM only, still running" "$(state $P)" running
-check "inform line logged" "$(grep -c 'INFORM: group footprint' "$S/guardrun.log")" 1
-check "free disk 9 GB (< 20): disk INFORM logged, still running" "$(grep -c 'INFORM: free disk' "$S/guardrun.log")/$(state $P)" 1/running
+check "inform line logged" "$(grep -c 'INFORM: group footprint' "$TS/guardrun.log")" 1
+check "free disk 9 GB (< 20): disk INFORM logged, still running" "$(grep -c 'INFORM: free disk' "$TS/guardrun.log")/$(state $P)" 1/running
 echo 2 > "$LO"; sleep 3
 check "level 2 (warn; the old rule paused on this): still running" "$(state $P)" running
 echo 4 > "$LO"; sleep 3
@@ -72,7 +81,7 @@ echo 40 > "$MO"; sleep 3
 check "memory free 40% (>= 35): RESUMED" "$(state $P)" running
 echo 6400 > "$SO"; sleep 3
 check "swap 6000->6400 MB (+400 <= 512): still running" "$(state $P)" running
-check "swap 6400 MB (> 6144): swap INFORM logged, no action" "$(grep -c 'INFORM: total swap' "$S/guardrun.log")" 1
+check "swap 6400 MB (> 6144): swap INFORM logged, no action" "$(grep -c 'INFORM: total swap' "$TS/guardrun.log")" 1
 echo 6600 > "$SO"; sleep 3
 check "swap 6600 MB (+600 > 512 over baseline): PAUSED" "$(state $P)" paused
 echo 6700 > "$SO"; sleep 2
@@ -94,8 +103,9 @@ check "free disk 1 GB: paused" "$(state $P)" paused
 check "CRITICAL alerts: level 4, unreadable metric, disk 1 GB" "$(ls "$TI" | grep -c 'guardrun_CRITICAL_paused')" 3
 echo 9 > "$FO"; sleep 3
 check "never killed: alive and resumed after every event" "$(state $P)" running
-"$B/stop.sh" guardrun >/dev/null; sleep 2
+"$TB/stop.sh" guardrun >/dev/null; sleep 2
 check "stop.sh still stops a job by hand" "$(state $P)" dead
+unset LAUNCH_HASH; rm -rf "$TR"
 echo "3. run.sh validation"
 out=$(BENCH_RSS_CAP_KB=abc "$B/run.sh" guardrun2 "benchmark/state/guard_dummy.py"); check "non-numeric guide value refused" "$?" 2
 out=$(BENCH_RSS_CAP_KB=0 "$B/run.sh" guardrun2 "benchmark/state/guard_dummy.py"); check "zero guide value refused" "$?" 2
