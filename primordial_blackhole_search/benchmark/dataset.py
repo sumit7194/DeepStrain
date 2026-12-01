@@ -38,6 +38,8 @@ SHARED = {
     B / "results" / "coh2c" / "E1_phase_model.json": "the engine's phase-sign convention (a property of the code)",
     B / "results" / "coh2" / "T1_mc_bias.json": "stage-1 chirp-mass bias p99: the registered box half-width",
     B / "results" / "coh2" / "T_cost.json": "cost bookkeeping (per-template time), no data content",
+    B / "state" / "coh2c" / "wsnip_H1_1249001472.npy": "the fiducial PSD filter of the grid metric (coh2c_grid.weights): "
+                                                       "a frozen design input; every tuning grid was built with it",
 }
 SHARED_DIRS = {
     B / "state" / "coh2t" / "grids": "template grids per (tid, L_max), built from the bank alone; sha256-checked",
@@ -47,6 +49,16 @@ E1 = B / "results" / "coh2c" / "E1_phase_model.json"
 T1_MC_BIAS = B / "results" / "coh2" / "T1_mc_bias.json"
 T_COST = B / "results" / "coh2" / "T_cost.json"
 TUNING_GRIDS = B / "state" / "coh2t" / "grids"
+GRID_FIDUCIAL = B / "state" / "coh2c" / "wsnip_H1_1249001472.npy"
+GRID_FIDUCIAL_SHA = "13a17f1bc8d0bfdb52d636d343d97305101b7ab7cda0c6352d4d6cc335509a1b"     # recorded 2026-12-01
+
+
+def grid_fiducial():
+    """The grid metric's fiducial filter, the same file in every set; in a fresh set its sha256 is checked."""
+    if FRESH:
+        h = hashlib.sha256(GRID_FIDUCIAL.read_bytes()).hexdigest()
+        assert h == GRID_FIDUCIAL_SHA, f"grid fiducial filter sha256 {h[:12]} != recorded {GRID_FIDUCIAL_SHA[:12]}"
+    return GRID_FIDUCIAL
 
 
 def _real(p):

@@ -19,7 +19,7 @@ BM = REPO / "primordial_blackhole_search" / "benchmark"
 STEP6 = ["coh2t_drive.py", "coh2c_local.py", "coh2t.py", "coh2t_reduce.py", "coh2t_full.py", "coh2t_c11true.py",
          "coh2t_k1mt.py", "realbg_cascade.py", "realbg_drive.py", "y1_bank.py", "y1_fgdrive.py", "oracle_snr.py",
          "injections.py", "fetch.py", "coh2t_queue_L128.py", "evaluate.py", "lowmem_psd.py",
-         "t2_fresh.py", "t2_verdict.py"]
+         "t2_fresh.py", "t2_verdict.py", "coh2c_grid.py", "coh2c_verify.py"]
 PAT = re.compile(r'\b[A-Za-z_.]*\bB\s*/\s*"(data|state|results|submissions|manifest\.json|injections\.csv)"'
                  r'|"manifest\.json"|"injections\.csv"')
 

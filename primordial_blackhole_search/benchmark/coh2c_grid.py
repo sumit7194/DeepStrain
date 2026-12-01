@@ -30,6 +30,7 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B))
 import coh2c_local as L  # noqa: E402
+import dataset as DS  # noqa: E402  (T2: the fiducial filter is a shared, sha-checked input)
 
 EPS = 0.03
 R_COV = np.sqrt(EPS)
@@ -39,7 +40,7 @@ N_MC = 400
 
 
 def weights(f_lo):
-    w_snip = np.load(L.STATE / "wsnip_H1_1249001472.npy")
+    w_snip = np.load(DS.grid_fiducial())
     f_snip = np.arange(L.NS // 2 + 1) * (L.FS / L.NS)
     w2 = np.interp(F_GRID, f_snip, w_snip.astype(np.float64) ** 2)
     W = np.where((F_GRID >= f_lo) & (F_GRID <= L.F_HI), F_GRID ** (-7.0 / 3.0) * w2, 0.0)
@@ -169,7 +170,7 @@ def build(mc_star, half_width, l_max, shrink=1.0, rng=None):
 
 
 def main():
-    tc = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())
+    tc = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())  # tuning-only (grid study main)
     half_width = tc["bias"]["all"]["p99"]
     rng = np.random.default_rng(20261126)
     res = dict(eps=EPS, half_width=half_width, n_mc=N_MC, rows=[])

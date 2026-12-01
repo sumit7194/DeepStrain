@@ -25,7 +25,7 @@ B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B)); sys.path.insert(0, str(B.parent))
 import coh2c_local as L  # noqa: E402
 
-OUT = B / "results" / "coh2c_verify"
+OUT = B / "results" / "coh2c_verify"  # tuning-only (verification outputs)
 
 
 def grid_points(mc_star, half_width, l_max, shrink=1.0):
@@ -45,9 +45,9 @@ def box(det, gps, inj, mc_star, l_max, n_sub=None):
     sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
     import os
     hw = float(os.environ.get("COH2C_HALF_WIDTH") or
-               json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"])   # D5: 0.022
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
-    segs = json.loads((B / "manifest.json").read_text())["test"]
+               json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"])   # D5: 0.022  # tuning-only (verification boxes)
+    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())  # tuning-only (verification boxes)
+    segs = json.loads((B / "manifest.json").read_text())["test"]  # tuning-only (verification boxes)
     inj_ids = () if inj is None else tuple(inj)
     inj = None if inj is None else inj[0]
     y, w_snip, rows = L.load_ww(det, gps, inj_ids)
