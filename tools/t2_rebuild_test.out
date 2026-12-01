@@ -1,0 +1,9 @@
+ok   1 hashseries records sha256 
+ok   2 dropseries deletes the series, keeps rows + filter 
+ok   3 prepseries rebuilds the series and every sha256 matches the record whitened series 3.746e+21 | peak RSS 989 MB
+[10:52:58] noise series and PSD kernels ready (all sha256 match the record)
+
+ok   4 dropseries again 
+ok   4 plant: a rebuild from altered strain STOPS on the sha256 check npy: sha256 0238138160c7533ba0f788355b1dafccc26996ca5dac3d3283aad2e8e9dada50 != recorded 21003923bc3366a16106dad0440dba2c8f3efbf58ad3487956b538d26ed7c8c2; STOP
+
+6 passed, 0 failed (of 6)
