@@ -1,0 +1,199 @@
+{
+ "n": 48,
+ "all_equal": true,
+ "rows": [
+  {
+   "file": "pyc_H1_1249001472_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1249280000_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1249501184_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1249689600_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250041856_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250197504_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250422784_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250607104_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250762752_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1250918400_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1251250176_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1251479552_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1251713024_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1251934208_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1252098048_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1252397056_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1252589568_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1252851712_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253011456_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253212160_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253421056_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253617664_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253748736_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_H1_1253961728_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1249001472_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1249280000_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1249501184_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1249689600_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250041856_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250197504_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250422784_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250607104_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250762752_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1250918400_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1251250176_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1251479552_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1251713024_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1251934208_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1252098048_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1252397056_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1252589568_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1252851712_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253011456_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253212160_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253421056_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253617664_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253748736_r21.npy",
+   "equal": true
+  },
+  {
+   "file": "pyc_L1_1253961728_r21.npy",
+   "equal": true
+  }
+ ],
+ "model": "Claude Opus 5.5"
+}
