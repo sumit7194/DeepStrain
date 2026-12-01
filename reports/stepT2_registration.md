@@ -822,3 +822,21 @@ the step-4 commit, which has not been made.
 
 No bar, threshold, x\*, p, L, K, N_BOOT, segment count, injection design or prediction. The A5.3 result stands. The
 step order of §6 stands; every change above is in code frozen at the step-4 commit, which has not been made.
+
+### A6.10 Clarifications after A6 was committed (the Bridge, 2026-12-02; append-only; still pre-data)
+
+- **Strict code_moved binds everyone (A6.6).** From the step-4 commit until T2 ends, nothing is committed under
+  `primordial_blackhole_search/benchmark`, `primordial_blackhole_search/pbh`, `primordial_blackhole_search/scripts` or
+  `tools` by any session, apart from step 6's own registered records under the fresh root. The same sentence is in
+  `run.sh`'s header, so it binds whoever touches the repository.
+- **Why the REAL run's name-keyed grid reuse is safe, and the stub's was not.** `grid(tid, l_max)` reuses a tuning file
+  by its name `L<l_max>_tid<tid>.npz`. On the real fresh set the plan's template bank is the same bank as tuning's, so
+  the same tid means the same template: the fresh plan takes `y1_bank.MCS`, which outside the stub is
+  `bank_mcs(SPACING)`, 3,235 templates. Measured on 2026-12-02: the tuning plan's chirp masses equal `bank_mcs(SPACING)`
+  exactly; and the stored `mc_star` of **all 2,931** tuning grid files equals the bank's chirp mass at their tid
+  (0 mismatches). Each reused file is also sha256-checked against the v2 manifest at load (A6.1). The test stub caps the
+  bank at 6 templates, so a stub tid indexes a different chirp mass than the tuning file of the same name; the stub
+  therefore always ran on mismatched L128 grids. Its numbers were meaningless anyway, but this is the same fault class as
+  the L384 blocker (name-keyed reuse that the stub cannot exercise), and it is recorded as review-packet finding 14.
+- **Fetch dry run watchdog.** If its 45-minute PAUSE fires, that is a clean pause, reported to the Bridge, not a silent
+  stop.
