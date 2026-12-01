@@ -80,8 +80,9 @@ def k2_fresh(ctx):
     ro = dict(zip([m["inj"] for m in short_m], short["rho_opt_trunc_net"]))
     near = [v for i, v in ratio.items() if ro[i] <= 25]
     D.k2select()
-    sel = json.loads((D.K2_DIR / "k2_selection.json").read_text())["injections"]
-    return dict(all=dict(n=len(ratio), median=float(np.median(list(ratio.values())))),
+    selrec = json.loads((D.K2_DIR / "k2_selection.json").read_text())
+    sel = selrec["injections"]
+    return dict(n_gated=selrec["n_gated"], selection_note=selrec.get("note"),all=dict(n=len(ratio), median=float(np.median(list(ratio.values())))),
                 near_threshold_rho_opt_le_25=dict(n=len(near), median=float(np.median(near)) if near else None,
                                                   max_abs=float(np.max(np.abs(near))) if near else None,
                                                   within_1pc=bool(near and np.max(np.abs(near)) <= 0.01)),

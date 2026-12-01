@@ -946,14 +946,20 @@ def k2select():
             if any(t_c - 384 <= t <= t_c for t in times):
                 return True
         return False
+    gated_none = None
     if not any(gated(c) for c in pick):
         cand = [c for c in fg if gated(c) and c not in pick]
-        assert cand, "no caught injection sits on a gated glitch"
-        pick.append(cand[int(rng.integers(len(cand)))])
+        if cand:
+            pick.append(cand[int(rng.integers(len(cand)))])
+        else:  # recorded, not an abort: K2 is reported, never a gate (stub dry run 2026-12-01: Gaussian noise, no gates)
+            gated_none = "no caught injection sits on a gated glitch; the gated member is absent"
     pick = pick[:15] if len(pick) > 15 else pick
     K2_DIR.mkdir(parents=True, exist_ok=True)
-    atomic_json(out, dict(injections=[c["inj"] for c in pick], n=len(pick),
-                          n_loud=int(sum(orc[c["inj"]] > 30 for c in pick)), n_gated=int(sum(gated(c) for c in pick))))
+    rec = dict(injections=[c["inj"] for c in pick], n=len(pick),
+               n_loud=int(sum(orc[c["inj"]] > 30 for c in pick)), n_gated=int(sum(gated(c) for c in pick)))
+    if gated_none:
+        rec["note"] = gated_none
+    atomic_json(out, rec)
     log(f"K2 selection: {len(pick)} injections")
 
 
