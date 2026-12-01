@@ -129,3 +129,28 @@ begins. Today, no stage-2 code can target a fresh segment set. Every module buil
   Mitigation: the static check plus the end-of-run audit of files actually opened. On macOS that audit is
   `fs_usage` filtered to the job's pid, which needs sudo. If sudo is unavailable, the audit falls back to the hook's
   own log, and that limit is stated in the step-4 record.
+
+## 7. The Bridge's read (2026-12-01): approved, with these rulings
+
+1. **Grids: REUSE** through the allowlist. A sha256 manifest of all 2,931 grid files is committed at step 4, and
+   every grid is checked against it at load in fresh mode, plus the 20-sample byte-identical rebuild.
+2. **Reviewer:** a fresh Opus subagent, launched by me, read-only. It gets only the plan, the diff and the
+   acceptance list: the code, not my conclusions.
+3. **Stub root: YES.** `T2_SET=fresh_stub` exists for the tests only. Every step-6 entry point refuses it unless
+   `T2_TEST=1`, and that refusal is planted: a step-6 entry point run on fresh_stub without `T2_TEST` must refuse.
+4. **Outer kernel-level layer (closes the C-level limit in Open threads):** every step-6 fresh run is launched under
+   macOS `sandbox-exec` with a profile that does `(allow default)`, then denies `file-read*` and `file-write*` under
+   the tuning manifest, data, state and results trees, then re-allows reads of the allowlist.
+   - The Bridge checked that it works here without sudo.
+   - **sandbox-exec is deprecated by Apple but functional on this macOS; stated here as a dependency.**
+   - Planted: a C-level read of a tuning file under the profile (`numpy.fromfile`, and a subprocess `cat`) must
+     fail.
+   - The Python audit hook stays as the inner layer, for its clearer error messages.
+
+**Allowlist additions found while inventorying (frozen design inputs, not noise):**
+- `results/coh2/T1_mc_bias.json` (stage-1 chirp-mass bias p99, which sets the box half-width; a registered design
+  constant from the tuning set);
+- `results/coh2/T_cost.json` (cost bookkeeping);
+- `results/coh2c/E1_phase_model.json`.
+
+Per-segment products (`results/y1_bins/noise_<gps>.npz`, kernels, series, gates, caught.json) are fresh-tree only.
