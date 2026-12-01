@@ -1,0 +1,94 @@
+{
+ "n": 218,
+ "passes": 1,
+ "x_star": 2,
+ "self_gated": 1,
+ "passed": true,
+ "note": "F1(a) null carries no injection, so it is the same on both paths (shortcut record)",
+ "thr_cascade": 62.35954383125808,
+ "top5_full": [
+  60.17862447632488,
+  59.87619225450945,
+  58.82009164924743,
+  57.23722594510922,
+  56.9679737219864
+ ],
+ "top5_over_thr": [
+  0.9650266948578927,
+  0.9601768803269559,
+  0.9432412111354079,
+  0.9178583169240365,
+  0.9135405781052374
+ ],
+ "above_thr": 0,
+ "self_gated_rows": [
+  {
+   "n": 75448,
+   "H1": 0,
+   "L1": 1
+  }
+ ],
+ "shortcut_paired": {
+  "n": 218,
+  "median_full_over_short": 0.9948050207000063,
+  "top5_short": [
+   61.636041317245684,
+   60.56564962267727,
+   58.824058577098114,
+   58.05382492955401,
+   57.84922498313402
+  ]
+ },
+ "pre_stated_use": "passes <= x* -> A5.2 risk line updated, fresh stage proceeds; passes > x* -> fresh launch HELD, choice to Sumit via the Bridge (A5.3)",
+ "descriptive_only": true,
+ "model": "Claude Opus 5.5",
+ "env": {
+  "python": "3.12.13",
+  "executable": "/Users/sumit/Github/BlackHole/primordial_blackhole_search/.venv/bin/python",
+  "implementation": "CPython",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 10,
+  "packages": {
+   "numpy": "2.4.6",
+   "scipy": "1.17.1",
+   "torch": "2.12.0",
+   "pycbc": "2.10.0",
+   "gwpy": "4.0.1",
+   "lal": "7.7.1",
+   "sbi": null,
+   "qnm": null,
+   "mpmath": "1.3.0",
+   "ringdown": null,
+   "jax": null
+  },
+  "blas_lapack": {
+   "numpy": {
+    "blas": "accelerate",
+    "lapack": "accelerate"
+   },
+   "scipy": {
+    "blas": "Accelerate",
+    "lapack": "Accelerate"
+   }
+  },
+  "torch": {
+   "threads": 4,
+   "interop_threads": 10,
+   "mps": true,
+   "cuda": false,
+   "default_dtype": "torch.float32"
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null,
+   "OPENBLAS_NUM_THREADS": null,
+   "VECLIB_MAXIMUM_THREADS": null,
+   "PYTORCH_ENABLE_MPS_FALLBACK": null
+  },
+  "git": {
+   "commit": "7cae9b2a0b5fcbd86385c10c0290461163ef6819",
+   "dirty": true
+  }
+ }
+}
