@@ -6,7 +6,8 @@
 
 - Plan: `reports/stepT2_freshset_plan.md` (9260c23, with the rulings in §7).
 - Acceptance list: `reports/stepT2_freshset_acceptance.md`.
-- Amendments A1–A4: `reports/stepT2_registration.md` on branch `t2-f2-both-paths`, pushed.
+- Amendments A1–A5: `reports/stepT2_registration.md` on branch `t2-f2-both-paths`, pushed (A5 at d197f4c: pre-stated
+  failure meanings, named a-priori risks, and the A5.3 tuning measurement; its result is appended as "A5.3 result").
 - Code on main, from 604d076 onwards:
   - `dataset.py`, `t2_fresh.py`, `t2_verdict.py`, `coh2t_full.py`, `t2_grids.py`, `t2_stub.py`,
     `t2_transients.py`;
@@ -89,6 +90,200 @@
    - **The one remaining first-N cap,** `coh2t_drive.py` plan_fg `_fg_candidates(...)[:cap]`, was not spread out. It
      didn't matter: fg candidates are caught injections in id order, and injections are placed ≥ EDGE_S from segment
      edges by construction, so the first 12 are all valid. Attempt 7's fg stage ran on them.
+
+9. **K2's selection aborted the gates stage (stub-reachable; fixed in 992bd40).**
+   - `t2_verdict.gates` calls `coh2t_drive.k2select` for the K2 report. k2select asserted that some caught injection
+     sits on a gated glitch; the stub's Gaussian noise has no gates, so the assert stopped the whole gates stage.
+   - K2 is reported, never a gate, so a missing gated member must not stop the gates. It is now recorded
+     (`note` in `k2_selection.json`; `n_gated` and `selection_note` in the K2 report).
+   - **Checked:** on the tuning set, 106 of 218 valid caught injections are gated, and every one of the 24 segments has
+     gates (1–7 per detector). On O3b the abort was very unlikely; the fix is about the design, not the odds.
+     Tuning behaviour is unchanged (its selection file exists, so k2select returns before this code).
+   - Before this, attempt 8 passed every stage through fg (39 min), at commit 9218621.
+
+10. **Attempt 9 was refused by the launch guard at the inject stage (my process slip; no code fault).** I created
+    `tools/t2_f1wrong_tuning.py` while the run was live. The guard refused the next stage on untracked code, as
+    designed (the same species as finding 3, one step earlier: a new file rather than a commit). The tool was
+    committed at 7cae9b2; the rule is now no new files in code directories, not only no commits, during a run.
+
+11. **Attempt 10's gates stage was reported FAILED by my session driver, wrongly (driver fault; no code fault).**
+    - At 7cae9b2 every stage through fg passed, and gates exited rc 0 with `all_gates_passed` false, as expected on
+      stub inputs: main, F1_wrong_full, F2_full and K1 false; Allen_p16, C11_true, N1 and C12 true. K2 selected 8
+      injections; finding 9's path ran and did not abort.
+    - run.sh appends each stage log across attempts, and the driver searched the whole log for "Traceback". It found
+      attempt 8's K2 assert and stopped before `verdict`. The driver (a scratchpad script, not repo code) now judges
+      only the lines each stage adds in the current attempt.
+
+12. **Attempt 11 reached the verdict STUB line, then crashed in the stub-only R exercise (stub-cap artifact; real
+    code unchanged).**
+    - At 7cae9b2 every stage through gates passed; the gates gave the same 4 false / 4 true as attempt 10. `verdict`
+      printed the expected-refusal line ("STUB: the gates failed, as expected on capped stub inputs; …").
+    - Then `coh2t_reduce.py:258`, `d_c / d_y` in `evaluate_config`'s bootstrap, raised `ZeroDivisionError`. The
+      full-weight point estimate had computed; one resampled replicate drew no segment with a Y1 catch (d_y = 0).
+      No t2_verdict.json was written. Stub tree deleted by the trap (free 38.35 → 42.15 GB).
+    - Cause: the stub cap `y1_fg_realisations` 1 left Y1 with about 4.6 catches at 1/day (stage-1 caught 9 of 168,
+      times the tuning ratio Y1@1/day / stage-1 = 111/218). With catches in about 5 segments, 2,000 replicates
+      almost surely draw an all-zero one.
+    - Real-set exposure, measured on the tuning set: Y1 catches 111 of 1,344 at thr_y 16.78. Per segment
+      [2,2,4,3,7,5,6,3,4,7,3,6,6,5,4,6,9,3,3,6,3,7,4,3]: every segment has at least 2. The same `evaluate_config` ran
+      its 2,000 tuning replicates without this error.
+    - **The t2_verdict.json write has never executed, at any code version.** No attempt before 11 ran the verdict
+      stage (its log starts at attempt 11), and `t2_verdict_refusal_test.py` stops on absent stub inputs before R.
+      The write is the last thing a real passing run does after hours of compute, which is why the Bridge required
+      attempt 12 rather than accepting attempt 11.
+    - Fix, stub only (the Bridge's ruling (b)), at 36baec4: `y1_fg_realisations` 1 → 8, the registered K, so the cap
+      now changes nothing. With q = (1−p)^(7K) per segment, s ~ Bin(24, 1−q) and
+      P(crash) = Σ_s P(s)[1 − (1 − ((24−s)/24)^24)^2000], K = 8 gives 1.5e-6 at p = 0.0273 and 6.4e-4 at the low
+      p = 0.0182. My first table, 2000(1−p)^(168K), was the whole-sample probability and about 10⁴ too optimistic.
+      The Bridge caught it.
+
+13. **Attempt 12 (36baec4, 2026-12-01 20:55 → 2026-12-02 00:10): every pre-declared item met.** The acceptance
+    was stated in the commit message before launch:
+    - every stage plus the gates, then the verdict STUB line;
+    - the R exercise completes;
+    - t2_verdict.json is written, and a fresh `python -I` reads it with json.load, walking every value. PASS only if
+      the non-finite list is exactly [thr_cascade = −inf] (finding 8) and the 13 expected top-level keys are
+      present;
+    - the stub tree is cleaned by the trap.
+
+    Result:
+    - Stages clean → make → inject → y1bg → stage1bg → s2bg → k1 → fg → gates → verdict each passed
+      LAUNCH_GUARD OK at HEAD 36baec4 and returned DONE. Peak process-group footprint was ≤ 358 MB per stage.
+    - The gates exited rc 0 with `all_gates_passed` false and the same 4 false / 4 true as attempts 10 and 11. K2
+      selected 9 injections (8 in attempt 10; the fg set changed with K).
+    - `verdict` printed the STUB line, then ran the R exercise to completion (rc 0, 0.08 h).
+    - t2_verdict.json was written. It was copied out before cleanup and read back by `python -I`. Non-finite values:
+      [('thr_cascade', -inf)]; missing keys: none; extra keys: none. **READBACK PASS**, rc 0.
+    - The trap deleted the stub tree. Free space was 42.27 GB before the run, 37.35 GB before the delete and
+      41.15 GB after.
+    - Not a check, recorded so nobody reads it as one: the R values (2.35, ci90 [1.42, 4.83]) mean nothing, since
+      with thr_cascade = −inf every candidate passes. The `shortcut_ablation` R equals the full R exactly, by
+      construction: the full and shortcut paths differ only in fg scores, and at a −inf threshold no score matters.
+      **So the stub cannot distinguish the full path from the shortcut in R.** That comparison is exercised only by
+      a real run.
+
+## Desk pass: every assert and hard failure reachable from `t2_verdict.gates()` and `verdict()` (the Bridge, after attempt 8)
+
+(a) = a real gate or integrity check; it keeps failing closed. (b) = it assumes a property of real data that the stub
+lacks. Columns: where it is, what it checks, its class, what happens in the stub, and the action taken.
+
+| Where | What | Class | Stub | Action |
+|---|---|---|---|---|
+| `gates`: `DS.FRESH`, write-once | right set; one attempt | a | holds | none |
+| `context`: segments, caught.json, oracle_snr.csv, injections; `load_red` | inputs exist | a | exist after fg | none |
+| `context`: **new** `len(segs) == 24` | `coh2t_reduce` hard-codes 24 (slide pairs, `% 24`, bootstrap `integers(0, 24, 24)`) | a | 24 (`t2_stub.SEGS`) | added; the registration fixes 24 O3b GPS |
+| `y1_background`: `next(...)` | every Y1 bg trigger lies in a segment | a | holds | none |
+| `context`: bg / fg / twin reduced | inputs exist | a | reduced in s2bg / fg | none |
+| `with_full_fg`: no missing full-path fg | full path scored every fg candidate | a | holds | none |
+| `cascade_threshold` | −inf when the background is too short for 1/day (finding 8) | b | −inf | no crash: −inf is a value. The gates then FAIL CLOSED (F1: every null exceeds −inf) |
+| `gates_at` F1 `next(...)` | x* exists | a | always (sf(n, n) = 0) | none |
+| `gates_at`: an absent kind is skipped; an empty F1 kind passes (0 ≤ x* = 0) | **fail-open** if a family were missing or empty | a (was open) | all present | **fixed:** `gates` requires F1_null, F1_wrong, F2_dec_sg/train/drift and P1, each F1/F2 with n > 0 |
+| `gates_at` F2 / P1 on an empty set | `np.mean`/`np.median` of empty = nan, so `passed` is False | a | n/a | none (already closed) |
+| `f1_wrong_full` | `next(...)` exists; rows have the keys | a | holds | **added** n > 0 |
+| F2 `thr_cascade ==` | input identity (finding 8) | a | −inf == −inf | none |
+| `f2_full_eval.json` families | `coh2t_full.evaluate` skips an empty family; `all([])` is True, so **fail-open** | a (was open) | all three present | **fixed:** exactly the three decoy families, each n > 0 |
+| `k1mt_gate.json` `gate_p16`, `c11true_valid.json`, `N1.json` | inputs exist; `.get("passed")` reads as False when missing | a | written by k1 / s2bg / fg | none |
+| `RD.allen`: std with ddof = 1 | n = 1 gives nan, so `passed` is False | a | n = 6 | none |
+| `allen16` length 4 | Allen off and must-fail families, both detectors, p16 | a | reduced in s2bg | none |
+| `k2select`: gated member | needs a gate in the data | b, reported | no gates | **fixed** (finding 9): recorded |
+| `k2select`: `np.quantile` of the fg chirp masses | fg non-empty | a | 12 | none (the fg asserts come first) |
+| `k2_fresh`: median of an empty list | nan with a warning, not a crash | b, reported | n/a | none |
+| `verdict`: `DS.FRESH`, write-once, gates committed and unchanged | integrity | a | commit checks bypassed by the existing `T2_STUB_NOCOMMIT` (stub only) | none |
+| `verdict`: `all_gates_passed` | **the §7 gate** | a | **fails** (−inf threshold, so F1 fails) | real run: unchanged, `T2 NOT PASSED`, no R. **Stub only** (the same `fresh_stub` + `T2_STUB_NOCOMMIT` flag as the commit bypass): the expected refusal is printed, then R is computed only to exercise the path, marked `stub_exercise_not_a_verdict` |
+| `evaluate_config`: `d_c / d_y` | Python `ZeroDivisionError` if Y1 finds nothing (R undefined), at the point estimate OR in any of the 2,000 bootstrap replicates | a | **reached** in attempt 11, in a replicate, at the old stub cap (finding 12) | none in real code: stopping is right when R is undefined. Named risk below |
+
+Two fail-open paths were found and closed, both "a missing or empty family passes vacuously". Neither could happen
+on the planned runbook, since each stage creates every family. A partial or interrupted output, though, would have
+passed silently instead of stopping.
+
+### Branches of the verdict gate, and what has exercised each
+
+- **Gates FAILED, real mode:** the run refuses ("not committed", or "T2 NOT PASSED" once the gates are committed).
+  `tools/t2_verdict_refusal_test.py` 3/3 (`.out`):
+  - without the stub flag, it refuses on "t2_gates.json is not committed" and writes no verdict;
+  - with the flag, it prints the expected-refusal line and gets past the §7 gate;
+  - with a verdict file present, it refuses on write-once.
+  The literal "T2 NOT PASSED" line needs a committed t2_gates.json, which a test must not create. It is the same
+  `if` branch, taken when the flag is absent. The test was not planted.
+- **Gates FAILED, stub mode:** the gates half by attempts 10 and 11 (findings 11, 12). The `verdict` half reached
+  the STUB line in attempt 11, then crashed in the R exercise (finding 12). Attempt 12 at 36baec4 ran the R exercise
+  and the json write to completion, and the readback passed (finding 13).
+- **Gates PASSED: NOT exercised by this `gates()`. Open item for the reviewer.** `t2_verdict.gates` asserts
+  `DS.FRESH`, so it has never run on the tuning set. The closest real-input pass is the shortcut `gates_at`, inside
+  `coh2t_reduce.evaluate_config`, on the tuning set at L128 p16 (`results/coh2t/evaluate.json`, recorded at 789b4ab):
+  `gates_passed` True, and all 8 entries True (F1_null, F1_wrong, F2_dec_sg, F2_dec_train, F2_dec_drift, P1,
+  K1_clause1, K1_depth).
+  - **Never combined to True:** the T2-only parts, namely the full-path fg in P1, F1_wrong_full, F2_full,
+    Allen p16, C11_true, N1, C12 and the stage K1 gate. Each has been computed on real or stub inputs. Their
+    all-True combination, and therefore `verdict()`'s R-on-passed-gates path, first runs on O3b. That R path is
+    `evaluate_config`, which is regression-tested on the tuning set.
+
+### Can each T2-only gate PASS? Per-gate evidence (the Bridge's item, 2026-12-01)
+
+Tuning-set numbers are at L128, p16. The cascade threshold there is 62.36.
+
+| Gate | Evidence that it CAN pass | Strength |
+|---|---|---|
+| K1 stage gate | tuning `t2/k1mt_gate.json` (6dc50a5): gate_p16 passed (clause 1 ratio 1.050, depth 1.127) | direct, same code |
+| C11_true | tuning `t2/c11true_valid.json` (23a39d6): passed (H1_true and L1_true within 3 SE; n = 200) | direct, same code |
+| N1 | tuning `N1.json` (292b631): passed | direct, same code |
+| C12 | tuning L128 run: no `L128_c12/C12_STOP` written; the pilots' one float32 closure flag was cleared by float64 arbitration | direct, same code |
+| Allen p16 (off + must-fail, both detectors) | `RD.allen(128)` on the tuning reduced files: all 4 pass (off H1 33.3 vs bound 35.6, L1 34.1 vs 36.7; must-fail H1 148 and L1 141 above nominal). The `allen_on` family that failed on tuning (C11(a) H1 p16) is not in T2's Allen gate; C11_true replaced it | direct, same code |
+| P1 on the full path | Indirect. Tuning shortcut P1 passed: median ρ̂/ρ_opt 0.951 (q < 0.5) and 0.938 (q ≥ 0.5) against a 0.90 bar; 98.1 % of loud pass the twin threshold against 90 %. K2diag (6470eeb): full and shortcut ρ̂ agree within 3.1 % on 15 injections at p16; the shortcut reads high. Worst case 0.938 × 0.969 = 0.909 ≥ 0.90 | **indirect, thin margin** |
+| F1_wrong_full (F1(b), conservative self-gate rule) | **Direct (A5.3, descriptive):** the full path on the same 218 tuning wrong-template injections, registered code at 7cae9b2: 1 pass (a self-gate), 0 above threshold, x* = 2, `passed` True (`results/coh2t/t2/f1wrong_tuning/f1wrong_tuning.json`) | **NAMED RISK, thin margin; see below** |
+| F2_full | Indirect only; no full-path F2 score has been read on any data (blind by design, A1.2). Shortcut maxima on tuning, as a fraction of threshold: dec_sg 0.84, dec_train 0.87, dec_drift 0.93. By mechanism the full path gates (i) and (ii) away, and v acts on (iii) | **named risk (unmeasured by design)** |
+
+**Named risk for the reviewer: F1_wrong has almost no margin, on BOTH paths.** On the tuning shortcut, the three
+highest wrong-template scores are 61.64, 60.57 and 58.82: 0.988, 0.971 and 0.943 of the 62.36 threshold. F1 fails at
+the third crossing (x* = 2).
+- If the full path read wrong-template scores ~6 % higher (score ∝ ρ̂², so ~3 % in ρ̂, the K2 size), all three would
+  cross. K2's 3 % was measured on true templates, where the shortcut reads HIGH, i.e. in the safe direction. The
+  wrong-template direction is unmeasured.
+- The conservative rule also turns any self-gate into a pass. No self-gate has been seen on fg or wrong (0 of 21 rows
+  across the pilot and the stub). The mechanism also argues against one: a minutes-long chirp spreads its SNR over
+  ~10⁶ samples, so it is far below a loud-glitch gate per sample. That argument is not measured.
+- This is NOT structural (the gate can pass, and passed on the shortcut on tuning). It is the gate most likely to
+  decide "T2 NOT PASSED" on O3b by chance. O3b's threshold and wrong-template population differ, so the tuning margin
+  does not transfer one-to-one.
+- **A5.3 measured the full path (after the above was written):** top three 60.18, 59.88 and 58.82 (0.965, 0.960,
+  0.943 of threshold); median full/shortcut 0.995, so the full path reads slightly LOWER on wrong templates; 1
+  self-gate in 218 rows (injection 75448, L1), which is the single pass. Passes 1 ≤ x* = 2, so by A5.3's pre-stated
+  rule the fresh stage proceeds. The margin stays thin: two more passes of either kind would fail the gate. The
+  "0 of 21 self-gates" above is now 1 of 239 rows.
+
+**Named risk: a bootstrap replicate with d_y = 0 crashes `evaluate_config` with no output (the Bridge, after
+attempt 11).** `R = d_c / d_y` raises `ZeroDivisionError` when Y1 finds nothing in the segments a replicate draws.
+This is fail closed: no verdict file, no wrong number. On a real-size set the odds are negligible but not proven zero:
+tuning Y1 catches 111 of 1,344, at least 2 in every segment, and its 2,000 replicates ran clean (finding 12). The
+model behind that ignores the per-replicate movement of thr_y. **The registered code is not changed.** If it happens
+on O3b, the run stops before the verdict, and what to do is a decision for Sumit via the Bridge, not a code fix.
+
+**Named risk for any outside reader: the verdict json uses bare `Infinity` / `NaN` tokens.** `verdict()` writes
+with `json.dumps(…, default=float)`, which emits `Infinity`, `-Infinity` and `NaN` for non-finite floats. Python's
+`json.load` reads them; strict JSON parsers (RFC 8259) reject them. From the code, on a real PASSING run:
+- `R_fresh`, `ci90`, `shortcut_ablation.R`, `shortcut_ablation.ci90`: finite, or no file at all. A zero d_y raises
+  before the write (risk above), and `distance()` divides by Σw = 24 > 0.
+- `d_cascade`, `d_y1`: finite (cube roots of finite weighted sums).
+- `thr_cascade`: cannot be −inf on a passing run. At −inf every F1 null exceeds the threshold, so F1 fails (an
+  empty family stops instead), and the §7 gate refuses before R. It is −inf in the stub by construction (finding 8).
+- `thr_y1`: −inf only if Y1's background held fewer than k = 27 triggers for 1/day (24 slides × 24 segments ×
+  4,096 s). No gate checks this. Tuning has 1,658,960, so on O3b it is effectively impossible. If it ever happened,
+  it would be more than a serialization problem: every injection with a finite Y1 statistic would count as found,
+  inflating d_y1 and deflating R.
+- `band`, `gates_commit`, `model`, `env`: strings.
+⇒ On a real passing run, non-finite values are reachable in principle only in `thr_y1`. No code change; a reader
+should parse the file with a lenient parser (Python `json`) or check this field.
+
+**AND-logic and presence, both ways: `tools/t2_gates_combo_test.py`, 13/13** (`.out`). The test runs in its own
+stub tree, on hand-built inputs where every family passes:
+- all inputs → `all_gates_passed` True;
+- each of 9 single flips (F1_null via main, F1_wrong_full self-gates, F2_full, K1, C11_true, N1, the C12 stop file,
+  Allen must-fail) → False, with exactly that entry False;
+- an absent shortcut F2 family, an empty F1 family, or an absent full-path F2 family → gates() stops and writes
+  nothing;
+- restored → True again.
+Two things are patched in-process, both outside the logic under test: `k2_fresh` (reported only) and
+`y1_background` (gates() never reads it).
 
 ## Limits of the stub, and what covers each at full size (the Bridge's item)
 
