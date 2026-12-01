@@ -615,3 +615,210 @@ Measured once as A5.3 states, at main 7cae9b2 through the launch guard (`coh2t_f
 - **What it does not say.** Margins stay thin (the highest score is 3.5 % under threshold; two more passes of either
   kind would fail the gate). O3b's threshold and wrong-template population differ, so this is indicative, not a prediction.
   F1 wrong-template on the full path remains the likeliest single failure. Nothing in §7, A1–A5 or the code changes.
+
+## Amendment A6 (2026-12-02; the Bridge's rulings on the first fresh review; before the step-4 commit; no O3b data exists, no fresh number has been read)
+
+An independent read-only review of the fresh-set code (one Opus reviewer, given the code, plan, acceptance list, A1–A5
+and the review packet) found one blocker and several gaps. Each item below is a pre-data change. None changes a gate's
+bar, a threshold, x\*, p, L, K, N_BOOT, the segment count or the injection design. All are in code that §4 freezes at
+the step-4 commit, which has not been made.
+
+### A6.1 The grid manifest covers every reusable grid (BLOCKER, the reviewer's finding 1)
+
+- **The fault.** In fresh mode `coh2t_drive.grid` reuses any same-named file in the tuning grids directory and checks its
+  sha256 against `t2_grid_manifest.json`. N1 calls `grid(tid, 384)` for the lightest valid background box that has a q
+  range. On the tuning set that was tid 13, and `L384_tid0013.npz` exists in the tuning grids. The manifest held only
+  the 2,927 L128 files, so on O3b the check would raise, about a day into the fg stage. Under §7 that is T2 NOT PASSED.
+- **Cause, recorded.** Commit 70f3ecc stated "the 4 L384 files are not used by T2" without a check. The stub could not
+  see the fault: its 6-template bank has no tid that names a tuning L384 file.
+- **Fix.** A new manifest version, `t2_grid_manifest_v2.json` (v1 kept unchanged), lists the 2,927 L128 and the 4 L384 files (tids 13, 290, 1410, 2489), hashed the same
+  way as the L128 ones. The L128 entries are carried over unchanged and asserted equal.
+- **Static check (a control that can fail).** Every file `grid()` could reuse must be a manifest entry: the set of
+  `L*_tid*.npz` files in the tuning grids directory must be a subset of the manifest's names, and each must hash to its
+  entry. A planted miss (a file added to a scratch copy of the directory, not in the manifest) must make the check fail.
+- **Pre-flight, at the earliest point the input is known (the Bridge's general rule: any input a later stage needs is
+  checked at the earliest point it is known).** N1's tid is chosen from the O3b background plan, which `plan_bg`
+  writes at the start of 6(b). Immediately after `plan_bg`, the driver selects N1's tid exactly as `n1` does and resolves
+  `grid(tid, 384)`'s source: a reused tuning file must pass `check_grid`; an absent file means `grid()` will build it in
+  the fresh tree (the registered reuse-or-build rule) and that is recorded. A reused file that fails the check STOPS the
+  stage with the named outcome **"N1 grid not in manifest"**, before any foreground work. The result is written to
+  `state/t2_fresh/n1_preflight.json`. A planted miss exercises the STOP.
+- **Mechanism, from now on.** A claim that something is "not used" by T2 is backed by the static check, not by prose.
+
+### A6.2 C11 true-lag plant: a missed plant is a STOP (resolves an internal inconsistency between §3.1 and §4 in favour of §3.1)
+
+- §3.1 says: "If the plant is NOT caught, the gate is broken: STOP, record it, no fix within T2." §4's gate table does
+  not list the plant. That is an omission, not a second rule, and it is resolved in favour of the stricter, registered
+  text of §3.1.
+- **"Caught" means what the tuning grading ruled it means (Reading A, the Bridge's ruling of 2026-11-30, run notes;
+  3d83c19).** The plant is caught when the registered true-lag gate FAILS it: |mean − 30| > 3·SE in H1 OR L1. The
+  `caught` field that `coh2t_c11true.py` writes requires every detector; that was ruled an unregistered criterion,
+  reported and not graded, and it is NOT what this check reads. (On the tuning set the field reads false while the
+  graded outcome is CAUGHT: L1 z = 4.15, H1 z = 2.74.) The check recomputes the outcome from the per-detector
+  `within_3se` entries.
+- **Implementation, fail closed.** `coh2t_c11true.py valid` refuses unless `c11true_plant.json` exists AND the plant is
+  caught by that rule, exactly as `plant` already refuses unless sizing passed. `t2_verdict.gates()` also reads the plant
+  result and records it as its own entry `C11_plant`, which must be true. A missed plant on O3b therefore stops the
+  s2bg stage, and is committed as T2 NOT PASSED under §7.
+- **Expected rate, stated before data.** With the tuning SEs (0.62–0.63) and a planted excess of 3.0, each detector's
+  expected z is about 4.8; a miss needs BOTH below 3, about 0.2 % if the detectors' baselines sit at 30. H1's
+  tuning baseline sat lower (validation z −2.08), which is what pulled its plant z to 2.74; a similar shift in both
+  detectors would raise the miss rate. This is a named risk, not a number that changes anything.
+- **The stub cannot catch the plant** (6 capped injections; attempts 10–12 all recorded caught = false). As with the
+  §7 gates, the stub prints an expected-refusal line ("STUB: plant not caught on capped stub inputs; a real run STOPS
+  here") and continues, under the same `fresh_stub` + `T2_STUB_NOCOMMIT` condition. The STOP itself is exercised by a
+  planted miss in its own test tree: a plant result with both detectors within 3·SE must stop the validation step and
+  make `gates()` record `C11_plant` false; a plant with one detector outside must pass both; and the STUB bypass
+  must not fire when the set is not `fresh_stub`, even with `T2_STUB_NOCOMMIT=1` set (a planted miss STOPs). The stub
+  cap is not raised.
+
+### A6.3 The injection seed is tied to the commit that adds the lock file, and the table identifies its seed
+
+- §1 and §6 step 4 fix the fresh injection seed as int(h[:8], 16), h = the step-4 commit. `injections.lock_seed`
+  accepted any ancestor of HEAD that contained `reports/stepT2_lock.json`; every later commit qualified and each gives a
+  different seed.
+- **Now:** h must be the commit that ADDED `reports/stepT2_lock.json` (`git log --diff-filter=A`; exactly one such
+  commit, or refused as ambiguous), and the lock file's p, l_max and 24 GPS must equal p16 / L128 and the fresh
+  manifest's. Any other commit is refused, by name.
+- **`state/seed.json`** (moved from `results/`, as the plan says; the plan is not amended to match the code) holds the
+  full h, the seed and the sha256 of `injections.csv` as written. It is written first, then the table, both atomically.
+- **"The table's header" (plan §3) is implemented as ONE constant numeric column `seed`, appended after the registered
+  FIELDS** (the Bridge's ruling (b')). This is a pre-data clarification of mechanism, not of substance.
+  - **Caveat, in words: the table carries the seed derived from h, not h itself.** The full h and the table's hash sit
+    in `state/seed.json`.
+  - Why not a header line or an h column: four readers convert every unlisted column with float(), so a hex column
+    would crash them, and a comment line would become every DictReader's header row.
+- **Check, fail closed, at every fresh stage start after `inject` (`injections.table_check`):** the table hashes to
+  seed.json's table_sha256; the `seed` column is constant on every row and equals seed.json's seed; that seed equals
+  int(h[:8], 16); h is the commit that added `stepT2_lock.json`. Planted mismatches (one row's seed different; table
+  bytes changed after seed.json; seed.json's seed wrong; seed.json naming a later, non-adding commit) are each refused.
+- **Search of every reader and writer of `injections.csv`, done before relying on any of this (code dirs
+  benchmark/, pbh/, scripts/, tools/):**
+  - Readers: `coh2c_local._table`, `oracle_snr.main`, `y1_bank.test_rows`, `realbg_cascade` (two readers,
+    fgrecheck and the cascade checks), `evaluate.injection_table`, `t2_verdict.context`,
+    `coh2t_reduce` (its evaluate driver), `y2_cnn.test_rows` (not run by T2), `coh2t_k2diag_eval` (tuning only).
+    All use `csv.DictReader`.
+  - Positional `csv.reader` or `split(",")` on the table: none found. An assert that the header equals FIELDS: none
+    found. Pandas reads: none found. `DictWriter`: one, the table's own writer in `injections.table`, which is given
+    FIELDS + ["seed"] in fresh sets (the tuning table is reproduced byte-identical, checked). Code hashing the table:
+    `oracle_snr` (its checkpoints are keyed to the table's hash, consistent within a run) and `t2_verdict`'s input
+    hashes (A6.5); both hash the file as written, so the column is inside the hash.
+- **Consumers of the parsed rows** (the four float-converting readers now yield an extra float `seed`; the
+  `evaluate` reader an extra string): every consumer was read for whole-row use, namely loops over
+  `row.items()`/`values()`, `**row` splats into fixed-argument functions, `np.array(list(row.values()))`, rows
+  written back out, and whole rows hashed or compared.
+  - `coh2c_local._table` -> `prep` (mass1, mass2 by key), `coh2t_drive` chunk / k2 / C15 (`_injection_template`,
+    `rho_opt_trunc`, mass1/mass2 by key), `coh2t_full` (`_injection_template`): none found.
+  - `oracle_snr` -> `segment` -> `injections.detector_signal` (named fields only): none found.
+  - `y1_bank.test_rows` -> `fgwin`, `build_windows`, `fg_windows`, `fg`, the submission count: none found.
+  - `realbg_cascade` tables -> `_injection_template` and named fields: none found.
+  - `evaluate.injection_table` -> `evaluate`, `realbg_cascade.caught` (builds new dicts from named fields):
+    none found.
+  - `t2_verdict.context` / `coh2t_reduce`: mass1/mass2 only: none found.
+- Stub attempt 13 runs every gate's injection input through the new table end to end.
+- Exercised: lock_seed refuses a later commit that holds the file, a lock file with the wrong p or GPS, and a lock
+  file added twice; the real lock path passes; the planted table mismatches above are refused.
+
+### A6.4 Per-step resume (§7: "a pause by job_guard, a power loss or a checkpoint resume is NOT an abort")
+
+- **The fault.** `t2_fresh.py` reran a stage from its first step, and several early steps are write-once (`plan_bg`,
+  `caught_bg`, `submit_bg`, the three `coh2t_c11true` modes, `coh2t_k1mt size`, `plan_fg`). An interruption mid-stage
+  could only be recovered by hand.
+- **Now:** every step of every stage writes a per-step marker on success, recording the sha256 of the step's declared
+  outputs. On a re-launch of the same stage, a step is skipped only when its marker exists AND every declared output
+  exists and matches the recorded hash. A step without a marker runs. A write-once step whose output already exists
+  without a marker (an interruption between the atomic write and the marker) is adopted only if every declared output
+  exists, parses (json loads; a csv has a header and a data row), was written after this stage first started (its
+  `<stage>.started` record), and passes the step's own check where it has one (the N1 pre-flight's `passed`); otherwise
+  the stage STOPS and says which output and why. A marker whose recorded output has changed or vanished also STOPS.
+  Box loops carry no marker: they skip their own completed boxes, as before. Within-step checkpointing is unchanged.
+- Every write-once output a resumed step can meet is written atomically (temporary file, then `os.replace`), so an
+  output that exists is complete. `coh2t_c11true.py` wrote with a plain `write_text` and is changed to match.
+- **Operator procedure,** documented in `run.sh`'s header: after a pause or power loss, re-launch the same stage through
+  the launch guard; nothing is deleted by hand; a STOP message names the output to inspect.
+- **A control that can fail (in stub attempt 13).** The stub's s2bg is interrupted once the N1 pre-flight marker and
+  the first bg box exist, by `stop.sh` on that stage's own pid file (its process group, nothing else), then resumed
+  with the same command (tree A). From a snapshot taken before s2bg, an uninterrupted s2bg makes tree B. A and B must
+  match byte for byte wherever deterministic. **Declared non-deterministic before the run:** the json / npz-meta keys
+  `env`, `seconds`, `peak_footprint_mb`, `peak_rss_mb`, and the markers' `at` and `adopted`; the stage's `.started`
+  record; `*.tmp` leftovers (listed, not counted). Everything else compares exactly: arrays by dtype, shape and value,
+  other files by bytes.
+
+### A6.5 The verdict checks its inputs against the committed gates
+
+- `verdict()` recomputes R from the reduced files on disk. It now asserts `thr_cascade` equals the committed
+  `t2_gates.json` value exactly, and records the sha256 of every input file it reads, beside the hashes recorded by
+  `gates()` for the same files; any mismatch refuses.
+
+### A6.6 The code at each stage start is the step-4 code
+
+- At the start of every fresh stage, `t2_fresh.py` lists the files under the code directories
+  (`primordial_blackhole_search/benchmark`, `primordial_blackhole_search/pbh`, `primordial_blackhole_search/scripts`,
+  `tools`) that differ between the lock commit and HEAD, or are changed and uncommitted. The registered commits of step 6
+  (the fetched manifest, the K1 gate record, the gates record) all live under the fresh root, which is excluded; any
+  other listed file refuses the stage.
+- **Deliberately strict:** nothing at all may be committed under those directories during step 6, by any session,
+  including tuning-tree results. Allowlisting was considered and rejected.
+
+### A6.7 The full-path vs shortcut ablation, recorded as a paired comparison (reported only)
+
+- As built, the two `evaluate_config` calls differ only in the fg score columns, with paired bootstrap replicates; only
+  `d_cascade` can differ, and only through caught valid fg injections whose score falls on opposite sides of the
+  cascade threshold. The record held two Rs and two marginal CIs, which cannot show a paired difference.
+- **Now also recorded:** the shortcut `d_cascade`; the number of discordant injections in each direction separately
+  (full passes / shortcut fails, and the reverse), so cancellations are visible; and the paired ΔR = R_full − R_short
+  with its 90 % CI from the same paired replicates.
+- **Reported only. No bar, no gate, no effect on the band.**
+
+### A6.8 Tightenings (pre-data, fail closed)
+
+- `gates()` asserts the F1 wrong-template full-path n equals the shortcut n, and that each F2 family has n = 200 on
+  each path (the plan's own count: in the test stub only, min(stub cap, valid bg), as `plan_fg` draws it).
+- `COH2T_OUTDIR`, `COH2T_FULL_OUT` and `COH2T_BOXES` are refused loudly at the start of every fresh stage
+  (`t2_fresh.py`) if present in the launching environment, so writer and reader cannot be split by an inherited
+  variable. They are refused there, not at import: `coh2t_k1mt.run_part` sets `COH2T_OUTDIR` inside its own process
+  for each K1 realisation's output, which is registered behaviour and stays.
+- **Fetch dry run.** Before the launch, `fetch` runs once in fresh mode under the sandbox on the smallest real unit, in
+  the stub: one O3a TUNING segment (two detector files of already-public data; NOT an O3b GPS, so nothing registered is
+  fetched or burned). First with the PAUSE flag present (it must stop cleanly with no data), then without it (both
+  files fetched and hashed into the stub manifest).
+- **PAUSE path.** A fresh-set job runs in the sandbox and cannot read the tuning tree, so it can only see its own set's
+  flag. `run.sh`, `stop.sh` and `fetch.py` now all name the set's own `<root>/state/PAUSE`
+  (`benchmark/fresh_o3b/state/PAUSE` for O3b). Previously `run.sh` named `benchmark/state/PAUSE`, which a fresh fetch
+  never read.
+- **Non-finite values in the json records: kept as Python's bare `Infinity` / `-Infinity` / `NaN` tokens, with a
+  documented reader requirement and an explicit list.** Every in-pipeline reader is Python `json`, which round-trips the
+  tokens exactly, and gates compare values such as `thr_cascade` by equality across files. Encoding them as strings
+  would turn those comparisons into string handling a day before the launch. So: `t2_gates.json` and `t2_verdict.json`
+  each carry a `non_finite_fields` list (the key path of every non-finite value), and the packet and the result write-up
+  state that these files need a reader that accepts the tokens (Python `json`; strict parsers reject them). A non-finite
+  value is thereby always visible in the record, never silent.
+
+### A6.9 The verdict band where §5's clauses overlap (the Bridge's ruling (B), 2026-12-02)
+
+- **The gap.** §5's SURVIVES (R ≥ 1.10 and CI_lo > 1.00) and DIES (R < 1.00, or CI_hi < 1.10) both hold exactly when
+  R ≥ 1.10, CI_lo > 1.00 and CI_hi < 1.10. The code resolved that by the order of a conditional (SURVIVES first).
+- **Ruling (B): INCONCLUSIVE in the overlap, and only there.**
+- **Reason.** The overlap needs the point estimate to lie above its own 90 % bootstrap interval. A segment-block
+  percentile bootstrap that excludes its own point estimate is itself the warning sign: the inference machinery
+  disagrees with the point estimate. Then neither the licence nor the refutation is supported, and "otherwise" is the
+  frozen band for exactly that. (A), DIES in the overlap, would assert a refutation the point estimate contradicts.
+  (C), SURVIVES, chose by code order. Both are rejected.
+- **The mirror case** (R < 1.00 with CI_lo > 1.00) **stays DIES**: the frozen text decides it unambiguously, and DIES
+  licenses nothing, so leaving it costs no false licence. The asymmetry is deliberate: a pre-data amendment resolves
+  only what the frozen text leaves open, and the mirror is not open.
+- **Reported, no bar:**
+  - `point_outside_ci90` (true/false, and which side) in `t2_verdict.json` for every band. If true, the record says in
+    words that the bootstrap disagrees with the point estimate and that the band reading is weakened, whatever the band;
+  - if the overlap or the mirror occurs, the per-segment contributions to R (leave-one-out: R with each segment's
+    weight set to 0, on the same thresholds' re-estimation as the bootstrap) are listed, as the diagnostic for the skew;
+  - all three: the SURVIVES clause, the DIES clause and the resolved band, as booleans and the band, in the json.
+- **A control that can fail** (`tools/t2_band_test.py`, run in stub attempt 13 and in `verify.sh`): clean SURVIVES,
+  clean DIES by R, clean DIES by CI_hi, clean INCONCLUSIVE; the overlap must give INCONCLUSIVE; the mirror must give
+  DIES; the boundary equalities exactly (R = 1.10, CI_lo = 1.00, CI_hi = 1.10, R = 1.00) against the frozen strict and
+  non-strict signs; and a planted wrong ruling (overlap -> SURVIVES) must be caught by exactly the overlap cases.
+
+### What A6 does not change
+
+No bar, threshold, x\*, p, L, K, N_BOOT, segment count, injection design or prediction. The A5.3 result stands. The
+step order of §6 stands; every change above is in code frozen at the step-4 commit, which has not been made.
