@@ -25,6 +25,7 @@ GATES, VERDICT = T2 / "t2_gates.json", T2 / "t2_verdict.json"
 
 def context():
     segs = DS.segments()
+    assert len(segs) == 24, f"{len(segs)} segments: coh2t_reduce's slides and bootstrap assume the registered 24"
     st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
     with open(DS.RESULTS / "oracle_snr.csv") as f:
         oracle = {int(r["id"]): float(r["snr_net"]) for r in csv.DictReader(f)}
@@ -97,12 +98,20 @@ def gates():
     thr_c = RD.cascade_threshold(bg, f"score_p{P}")
     g = dict(thr_cascade=thr_c)
     g["main"] = RD.gates_at(with_full_fg(ctx), P, thr_c)                 # F1 shortcut, F2 shortcut, P1 on the full path
+    # gates_at skips an absent kind and F1 passes an empty one (0 <= x*), so every registered entry must be present and
+    # non-empty here: a missing family fails closed instead of passing vacuously (desk pass, 2026-12-01)
+    want = ["F1_null", "F1_wrong", "F2_dec_sg", "F2_dec_train", "F2_dec_drift", "P1"]
+    assert all(k in g["main"] for k in want), f"gate entries missing: {[k for k in want if k not in g['main']]}"
+    assert all(g["main"][k]["n"] > 0 for k in want if k != "P1"), "an F1/F2 family is empty"
     g["P1_shortcut_reported"] = RD.gates_at(ctx, P, thr_c).get("P1")
     g["F1_wrong_full"] = f1_wrong_full(thr_c)
+    assert g["F1_wrong_full"]["n"] > 0, "F1(b) full path: no wrong-template rows"
     f2 = json.loads((T2 / "full" / "f2_full_eval.json").read_text())
     # the same computation on the same background, so the values must be EQUAL; == also holds when both are -inf (a
     # background too short for 1/day), where the earlier |a - b| test gave nan and failed (stub dry run, 2026-12-01)
     assert f2["thr_cascade"] == thr_c, f"F2 full-path threshold {f2['thr_cascade']} differs from {thr_c}"
+    assert sorted(f2["families"]) == sorted(("dec_sg", "dec_train", "dec_drift")) and \
+        all(e["n"] > 0 for e in f2["families"].values()), "F2 full path: a decoy family is missing or empty"
     g["F2_full"] = f2
     k1 = json.loads((T2 / "k1mt_gate.json").read_text())
     g["K1"] = k1["gate_p16"]
@@ -135,7 +144,10 @@ def verdict():
     assert stub or git("ls-files", "--error-unmatch", rel).returncode == 0, "t2_gates.json is not committed (§6 step 7)"
     assert stub or not git("diff", "--name-only", "HEAD", "--", rel).stdout.strip(), "t2_gates.json changed since its commit"
     g = json.loads(GATES.read_text())
-    assert g["all_gates_passed"], "a gate failed: T2 NOT PASSED, no verdict is computed (§7)"
+    if not g["all_gates_passed"]:
+        assert stub, "a gate failed: T2 NOT PASSED, no verdict is computed (§7)"
+        print("STUB: the gates failed, as expected on capped stub inputs; a real run stops here with 'T2 NOT PASSED' "
+              "(§7). R is computed below only to exercise the code path: NOT a verdict.", flush=True)
     ctx = context()
     rng = lambda: np.random.default_rng([20261126, L_MAX, P])           # the evaluate convention, same seed both sides
     full = RD.evaluate_config(L_MAX, P, with_full_fg(ctx), rng())
@@ -146,6 +158,7 @@ def verdict():
                d_cascade=full["d_cascade"], d_y1=full["d_y1"], thr_cascade=full["thr_cascade"], thr_y1=full["thr_y1"],
                shortcut_ablation=dict(R=short["R_tune"], ci90=short["ci90"]),
                gates_commit=git("log", "-1", "--format=%H", "--", rel).stdout.strip(),
+               **(dict(stub_exercise_not_a_verdict=True, gates_passed=g["all_gates_passed"]) if stub else {}),
                model="Claude Opus 5.5", env=D.L.stamp())
     VERDICT.write_text(json.dumps(out, indent=1, default=float))
     print(json.dumps({k: v for k, v in out.items() if k != "env"}, indent=1, default=float))
