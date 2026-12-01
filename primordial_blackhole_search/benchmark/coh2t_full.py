@@ -306,7 +306,7 @@ def evaluate(p=16):
     red = json.loads((OUT / "reduced.json").read_text())["rows"]
     bg_m, bg = RD.load_red(L_MAX, "bg")
     key = f"score_p{p}"
-    thr = RD.weighted_threshold(bg[key], np.ones(len(bg[key])), RD.FAR_DAY, RD.N_SLIDES * 24 * RD.VALID_S)
+    thr = RD.cascade_threshold(bg, key)              # the same function t2_verdict.gates calls (its == cross-check)
     res = dict(p=p, thr_cascade=thr, families={}, sweep={})
     for fam in DECOYS:
         rows = [r for r in red if r["kind"] == fam]
