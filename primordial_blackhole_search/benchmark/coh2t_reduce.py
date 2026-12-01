@@ -159,38 +159,18 @@ def y1_background(segs):
     return np.array(out)
 
 
-def evaluate_config(l_max, p, ctx, rng):
-    """R_tune, its bootstrap and the gates for one (L_max, p)."""
-    key = f"score_p{p}"
-    bg_m, bg = ctx["red"]["bg"]
-    fg_m, fg = ctx["red"]["fg"]
-    fg_score = dict(zip([c["inj"] for c in fg_m], bg_none(fg, key)))
-    rows = ctx["rows"]
-    seg_of = np.array([ctx["segs"].index(r["segment"]) for r in rows])
-    dc = np.array([r["chirp_distance"] for r in rows])
-    caught = np.array([r["caught"] for r in rows])
-    y1l = np.array([r["y1_loudest"] for r in rows])
-    s_fg = np.array([fg_score.get(r["id"], -np.inf) for r in rows])
-    bg_k = np.array([c["k"] for c in bg_m]); bg_i = np.array([c["i"] for c in bg_m]); bg_s = bg[key]
-    y1 = ctx["y1bg"]
-    y1_k, y1_i, y1_s = y1[:, 0].astype(int), y1[:, 1].astype(int), y1[:, 2]
+def cascade_threshold(bg, key):
+    """The cascade's 1/day threshold from the background, all segment weights 1 (evaluate_config's one(ones))."""
+    pairs = sum(1.0 for k in range(N_SLIDES) for i in range(24))
+    return weighted_threshold(bg[key], np.ones(len(bg[key])), FAR_DAY, pairs * VALID_S)
 
-    def one(m):
-        wb = m[bg_i] * m[(bg_i + bg_k) % 24]
-        wy = m[y1_i] * m[(y1_i + y1_k) % 24]
-        pairs = sum(m[i] * m[(i + k) % 24] for k in range(N_SLIDES) for i in range(24))
-        thr_c = weighted_threshold(bg_s, wb, FAR_DAY, pairs * VALID_S)
-        thr_y = weighted_threshold(y1_s, wy, FAR_DAY, pairs * SEG_S)
-        wi = m[seg_of]
-        d_c = distance(caught & (s_fg > thr_c), dc, wi)
-        d_y = distance(y1l > thr_y, dc, wi)
-        return d_c / d_y, thr_c, thr_y, d_c, d_y
-    R, thr_c, thr_y, d_c, d_y = one(np.ones(24))
-    boot = np.array([one(np.bincount(rng.integers(0, 24, 24), minlength=24).astype(float))[0] for _ in range(N_BOOT)])
-    res = dict(l_max=l_max, p=p, R_tune=R, ci90=[float(np.quantile(boot, 0.05)), float(np.quantile(boot, 0.95))],
-               thr_cascade=thr_c, thr_y1=thr_y, d_cascade=d_c, d_y1=d_y, gates={})
-    res["clause1"] = bool(R >= 1.15 and res["ci90"][0] > 1.00)
-    g = res["gates"]
+
+def gates_at(ctx, p, thr_c):
+    """Every gate of one (L_max, p): F1, F2, P1 and K1 (if its maxima exist). Needs only the background threshold and
+    the controls, never R (so T2 can compute and commit every gate before R_fresh, §6 step 7)."""
+    key = f"score_p{p}"
+    fg_m, fg = ctx["red"]["fg"]
+    g = {}
     # F1
     from scipy.stats import binom
     for kind in ("null", "wrong"):
@@ -247,6 +227,42 @@ def evaluate_config(l_max, p, ctx, rng):
                 depth[f"{ev}_events"] = dict(x_d=x_d, s_mc=s_mc_d, s_twin=s_tw_d, ratio=s_tw_d / s_mc_d,
                                              twin_rel_sd=float(1 / np.sqrt(k_tw)) if k_tw > 0 else None)
             g["K1_depth"] = dict(depth, passed=bool(0.5 <= depth["20_events"]["ratio"] <= 2.0))
+    return g
+
+
+def evaluate_config(l_max, p, ctx, rng):
+    """R_tune, its bootstrap and the gates for one (L_max, p)."""
+    key = f"score_p{p}"
+    bg_m, bg = ctx["red"]["bg"]
+    fg_m, fg = ctx["red"]["fg"]
+    fg_score = dict(zip([c["inj"] for c in fg_m], bg_none(fg, key)))
+    rows = ctx["rows"]
+    seg_of = np.array([ctx["segs"].index(r["segment"]) for r in rows])
+    dc = np.array([r["chirp_distance"] for r in rows])
+    caught = np.array([r["caught"] for r in rows])
+    y1l = np.array([r["y1_loudest"] for r in rows])
+    s_fg = np.array([fg_score.get(r["id"], -np.inf) for r in rows])
+    bg_k = np.array([c["k"] for c in bg_m]); bg_i = np.array([c["i"] for c in bg_m]); bg_s = bg[key]
+    y1 = ctx["y1bg"]
+    y1_k, y1_i, y1_s = y1[:, 0].astype(int), y1[:, 1].astype(int), y1[:, 2]
+
+    def one(m):
+        wb = m[bg_i] * m[(bg_i + bg_k) % 24]
+        wy = m[y1_i] * m[(y1_i + y1_k) % 24]
+        pairs = sum(m[i] * m[(i + k) % 24] for k in range(N_SLIDES) for i in range(24))
+        thr_c = weighted_threshold(bg_s, wb, FAR_DAY, pairs * VALID_S)
+        thr_y = weighted_threshold(y1_s, wy, FAR_DAY, pairs * SEG_S)
+        wi = m[seg_of]
+        d_c = distance(caught & (s_fg > thr_c), dc, wi)
+        d_y = distance(y1l > thr_y, dc, wi)
+        return d_c / d_y, thr_c, thr_y, d_c, d_y
+    R, thr_c, thr_y, d_c, d_y = one(np.ones(24))
+    boot = np.array([one(np.bincount(rng.integers(0, 24, 24), minlength=24).astype(float))[0] for _ in range(N_BOOT)])
+    res = dict(l_max=l_max, p=p, R_tune=R, ci90=[float(np.quantile(boot, 0.05)), float(np.quantile(boot, 0.95))],
+               thr_cascade=thr_c, thr_y1=thr_y, d_cascade=d_c, d_y1=d_y, gates={})
+    res["clause1"] = bool(R >= 1.15 and res["ci90"][0] > 1.00)
+    res["gates"] = gates_at(ctx, p, thr_c)
+    g = res["gates"]
     res["gates_passed"] = bool(g) and all(v_.get("passed", True) for v_ in g.values())
     return res
 
@@ -359,7 +375,8 @@ def evaluate(*l_maxes):
             report["configs"].append(r)
             log(f"L{l_max} p{p}: R_tune {r['R_tune']:.3f} CI90 {r['ci90']} clause1 {r['clause1']} gates {r['gates_passed']}")
         report["allen"][f"L{l_max}"] = allen(l_max)
-        report.setdefault("K2", {})[f"L{l_max}"] = k2eval(l_max)
+        if not DS.FRESH:                            # step T's K2 (shortcut vs k2 dir); T2's fresh K2 is t2_verdict's
+            report.setdefault("K2", {})[f"L{l_max}"] = k2eval(l_max)
     ok = [r for r in report["configs"] if r["gates_passed"]]
     report["chosen"] = max(ok, key=lambda r: r["R_tune"])["l_max"] if ok else None
     report["n_configs_tried"] = len(report["configs"])
