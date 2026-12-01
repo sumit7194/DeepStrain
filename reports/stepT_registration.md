@@ -95,6 +95,7 @@ configuration tried is logged, and the count (6) is reported beside R_tune.
   - (ii) glitch trains (3–10 sine-Gaussians within the template span);
   - (iii) power drift (a 10–30% multiplicative modulation over 10–100 s).
   - Each passes ≤ 2% under the primary statistic. (iii) is also reported without v.
+  - **Correction (2026-12-01, the Bridge's ruling; original text kept above):** on the shortcut, every decoy's v is read from the UNINJECTED noise's own v series (`coh2t_reduce.reduce`, `state/coh2t/v/`), because the decoy is added after conditioning. v therefore never saw the drift, so the with-v / without-v comparison for (iii) could not show v working. Step T recorded 0.0 / 0.0 at every config. The F2(iii) PASS stands; the 'v working' reading was never tested. Its first test is T2 amendment A1's full-path (iii)-without-v line.
 - **P1, recovery:**
   - median ρ̂ / ρ_opt ≥ 0.90 in each q stratum, over caught tuning injections;
   - ≥ 90% of caught injections with ρ_opt ≥ 15 pass the twin threshold;

@@ -115,6 +115,7 @@ template search, beat Y1 alone on LongChirp in real O3a noise, on segments nobod
   - (iii) **power-drift decoys** (a slow multiplicative amplitude modulation of the noise, 10–30% over 10–100 s).
   - **Bar:** each family passes at ≤ 2% under the primary statistic. Family (iii) is also reported without v_s; it is
     expected to pass more there, and that is what shows v_s working.
+  - **Correction (2026-12-01, the Bridge's ruling; original text kept above):** on the shortcut, every decoy's v is read from the UNINJECTED noise's own v series (`coh2t_reduce.reduce`, `state/coh2t/v/`), because the decoy is added after conditioning. v therefore never saw the drift, so the with-v / without-v comparison for (iii) could not show v working. Step T recorded 0.0 / 0.0 at every config. The F2(iii) PASS stands; the 'v working' reading was never tested. Its first test is T2 amendment A1's full-path (iii)-without-v line.
 - **P1, positive control ✔:**
   - Among caught fresh injections, the **median ρ̂/ρ_opt ≥ 0.90 in each q stratum** (q < 0.5, q ≥ 0.5).
   - ≥ 90% of caught injections with ρ_opt ≥ 15 pass the **Gaussian-twin** threshold.

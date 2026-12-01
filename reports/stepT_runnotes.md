@@ -850,6 +850,7 @@ contention from sister jobs and no guard pauses.
 **Gates against the registered §5 text:**
 - **Pass at every p:** F1 (null, wrong); F2 (dec_sg, dec_train, dec_drift, each 0 % pass); P1; K1 depth (C18); Allen
   off-grid. C11 must-fail passes at p16.
+  - **Correction (2026-12-01, the Bridge's ruling; original text kept above):** on the shortcut, every decoy's v is read from the UNINJECTED noise's own v series (`coh2t_reduce.reduce`, `state/coh2t/v/`), because the decoy is added after conditioning. v therefore never saw the drift, so the with-v / without-v comparison for (iii) could not show v working. Step T recorded 0.0 / 0.0 at every config. The F2(iii) PASS stands; the 'v working' reading was never tested. Its first test is T2 amendment A1's full-path (iii)-without-v line.
 - **K1 clause 1 fails at p4 and p8.**
 - **K2 fails at every p** (C18: every injection within 2 %):
   - p4: 6 of 12 fail. p8: 3 of 12, worst 18.6 % (inj 157, chi2r_L). p16: 3 of 12, worst 3.1 % (inj 755, rho_net).
