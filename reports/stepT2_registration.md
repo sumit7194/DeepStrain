@@ -585,8 +585,19 @@ foreseen, not explained afterwards.
 - **Full-path P1 has a thin margin, but it is not named a risk.** Tuning-shortcut medians are 0.951 and 0.938
   against 0.90; with the 3.1 % K2 shift, the worst case is ≈ 0.909.
 
-### A5.3 Not done, deliberately
+### A5.3 One descriptive measurement on the tuning set (the Bridge's ruling, 2026-12-01; stated before measuring)
 
-Full-path wrong-template scores have not been measured on the tuning set, and are not measured before the fresh run
-unless the Bridge rules otherwise. The gate is fixed either way. A measurement could only change this risk
-statement, and reading it now invites tuning the method to the margin.
+A1.2's blinding covers F2, not F1 wrong-template. Every gate must be able to PASS, and O3b is one-shot. So before any
+O3b data, the full-path wrong-template scores are measured once on the tuning set.
+- **The run:** L128, p16; the same 218 wrong-template injections as the shortcut's F1(b); full path; the registered
+  code at a named main commit (`coh2t_full.py` last changed at e2068a0). The tuning cascade threshold is 62.36. Passes
+  are counted exactly as `t2_verdict.f1_wrong_full` counts them (score above threshold, or a self-created gate).
+  Self-gates seen are recorded.
+- **DESCRIPTIVE ONLY.** No change to any gate, bar, threshold, x\*, method or code may follow from it. Any such change
+  would be a new registration with a new fresh set, not an amendment. The number cannot change the method: the gate,
+  threshold and x\* are fixed here, and the method is frozen at step 4.
+- **Pre-stated use:**
+  - **passes ≤ x\* (2):** A5.2's risk line is updated with the number, and the fresh stage proceeds.
+  - **passes > x\* (2):** F1 wrong-template on the full path is EXPECTED to fail on O3b. The fresh launch is HELD.
+    The choice goes to Sumit through the Bridge: run as registered, knowing it likely ends NOT PASSED, or stop the
+    line here.
