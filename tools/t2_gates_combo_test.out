@@ -1,0 +1,144 @@
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": true
+}
+ok   A all passing -> all_gates_passed True thr 48.49; {'main': True, 'F1_wrong_full': True, 'Allen_p16': True, 'F2_full': True, 'K1': True, 'C11_true': True, 'N1': True, 'C12': True} 
+{
+ "passed_by_gate": {
+  "main": false,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   B F1_null fails (3 nulls above threshold) failed entries ['main'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": false,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   C F1_wrong_full fails (3 self-gated wrong rows) failed entries ['F1_wrong_full'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": false,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   D F2_full fails (dec_train) failed entries ['F2_full'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": false,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   E K1 fails failed entries ['K1'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": false,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   F C11_true fails failed entries ['C11_true'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": false,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   G N1 fails failed entries ['N1'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": false
+ },
+ "all_gates_passed": false
+}
+ok   H C12 stop file present failed entries ['C12'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": false,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   H2 Allen p16 must-fail does not exceed nominal failed entries ['Allen_p16'] 
+ok   I F2 shortcut family absent -> stop stopped: gate entries missing: ['F2_dec_train']
+ok   J F1 shortcut family empty -> stop stopped: an F1/F2 family is empty
+ok   K F2 full-path family absent -> stop stopped: F2 full path: a decoy family is missing or empty
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": true
+}
+ok   L restored inputs -> True again 
+13 passed, 0 failed (of 13)
