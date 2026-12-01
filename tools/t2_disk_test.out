@@ -1,0 +1,6 @@
+ok   no DISK_NEED_GB refused: exit 8
+ok   non-numeric DISK_NEED_GB refused: exit 8
+ok   need 100000 GB x 1.2 > free refused: exit 8
+ok   need 0.01 GB starts: exit 0
+ok   the started job ran in the stub set: exit 0
+5 passed, 0 failed (of 5)

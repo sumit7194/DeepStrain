@@ -1,0 +1,41 @@
+ok   A6.1a v2 manifest covers every reusable tuning grid 2931 files, misses []
+ok   A6.1a the old v1 manifest misses exactly the 4 L384 files (the blocker) [{'file': 'L384_tid0013.npz', 'why': 'not in manifest'}, {'file': 'L384_tid0290.npz', 'why': 'not in manifest'}, {'file': 'L384_tid1410.npz', 'why': 'not in man
+ok   A6.1a control: a clean copy passes 
+ok   A6.1a planted miss: an unlisted file is caught [{'file': 'L384_tid9999.npz', 'why': 'not in manifest'}]
+ok   A6.1a planted miss: an altered file is caught [{'file': 'L128_tid0001.npz', 'why': 'sha256 differs'}]
+ok   A6.1b v1: the tuning N1 grid raises (what O3b's fg stage would have hit) grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None
+ok   A6.1b v2: the tuning N1 grid resolves did not raise
+ok   A6.1c n1_candidate picks tid 13 from {5, 13, 40} (5 has no q range) 13
+[00:44:13] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": false, "outcome": "N1 grid not in manifest", "error": "grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None"}
+ok   A6.1c planted miss: reused file not in manifest STOPS STOP: N1 grid not in manifest (L384_tid0013.npz): grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None
+[00:44:13] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": true, "outcome": "resolves to a manifest entry"}
+ok   A6.1c reused file in the manifest passes {'check': 'T2 A6.1 N1 grid pre-flight', 'tid': 13, 'file': 'L384_tid0013.npz', 'model': 'Claude Opus 5.5', 'source': 'reuse', 'passed': True, 'outcome': 'resolv
+[00:44:13] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "build", "passed": true, "outcome": "no tuning file of this name: grid() builds it at N1"}
+ok   A6.1c absent file is recorded as built at N1 {'check': 'T2 A6.1 N1 grid pre-flight', 'tid': 13, 'file': 'L384_tid0013.npz', 'model': 'Claude Opus 5.5', 'source': 'build', 'passed': True, 'outcome': 'no tun
+ok   A6.2 both within 3 SE -> NOT caught 
+ok   A6.2 L1 outside -> caught (Reading A) 
+ok   A6.2 H1 outside -> caught 
+ok   A6.2 valid on a missed plant, real mode: STOP AssertionError: the C11 true-lag plant was NOT caught: the gate is broken, STOP (T2 §3.1, A6.2)
+ok   A6.2 valid on a missed plant, stub flag: STUB line, past the check oundError: [Errno 2] No such file or directory: '/Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_stub/state/coh2t/plan.json'
+ok   A6.2 the STUB bypass cannot fire when SET != fresh_stub (flag set, SET fresh_o3b): STOP the C11 true-lag plant was NOT caught: the gate is broken, STOP (T2 §3.1, A6.2)
+1344 injections (168 per realization) -> injections.csv
+ok   A6.3 stub table: seed column constant 1, sha256 in seed.json, check passes {'lock': 'stub', 'seed': 1, 'rule': 'int(h[:8], 16)', 'table_sha256': '8a3770833715eda8c2cdd2cb6d01368b03b233209a2726ebeb1776d0382292f6'}
+ok   A6.3 planted: one row with a different seed (table re-hashed into seed.json) injections.csv seed column ['1', '2'] is not constant 1 (A6.3)
+ok   A6.3 planted: table bytes changed after seed.json injections.csv does not hash to state/seed.json's table_sha256 (A6.3)
+ok   A6.3 planted: seed.json seed != int(h[:8], 16) seed.json seed 7 != int(h[:8], 16) = 1 (A6.3)
+ok   A6.6 code unchanged since the lock commit -> empty 
+ok   A6.6 a commit under the fresh root and outside the code dirs is not a code move []
+ok   A6.3 lock_commit = the commit that ADDED the lock file 430cd7c1d65a161b94f05a748dc782a140f07771
+ok   A6.3 lock_seed(adding commit) -> int(h[:8], 16) 
+ok   A6.3 lock_seed(a later commit that holds the file) refused db95e14b42c880c532fb27eeff08bbeeeb191b5c is not the commit that added reports/stepT2_lock.json (430cd7c1d65a161b94f05a748dc782a140f07771): refused (A6.3)
+ok   A6.3 table_check, real lock path: h = the adding commit, seed column = int(h[:8], 16) -> passes did not raise
+ok   A6.3 planted: seed.json names a later (non-adding) commit -> refused seed.json's lock db95e14b42c880c532fb27eeff08bbeeeb191b5c is not the lock-adding commit (A6.3)
+ok   A6.6 an uncommitted code change is listed ['tools/x.py']
+ok   A6.6 a committed code change after the lock is listed 
+ok   A6.3 lock file wrong p refused lock file p/l_max 8/128 != 16/128
+ok   A6.3 lock file wrong GPS refused lock file GPS differ from the fresh manifest's 24
+ok   A6.3 lock file added twice (ambiguous) refused reports/stepT2_lock.json: 2 adding commits on HEAD's history (need exactly 1): ['2d9ee137f987c9810afe9a376d052639d74e0079', '9847669a12ff1f8f67b7eef024f6d48e8ab
+ok   A6.8 inherited COH2T_OUTDIR refused REFUSED: ['COH2T_OUTDIR'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
+ok   A6.8 inherited COH2T_FULL_OUT refused REFUSED: ['COH2T_FULL_OUT'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
+ok   A6.8 inherited COH2T_BOXES refused REFUSED: ['COH2T_BOXES'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
+36 passed, 0 failed (of 36)

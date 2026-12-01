@@ -1,4 +1,4 @@
 ok   1 real mode refuses: not committed AssertionError: t2_gates.json is not committed (§6 step 7)
-ok   2 stub mode: expected-refusal line, past the §7 gate o such file or directory: '/Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_stub/manifest.json'
+ok   2 stub mode: expected-refusal line, past the §7 gate KeyError: 'input_sha256'
 ok   3 write-once refuses AssertionError: t2_verdict.json exists: write-once
 3 passed, 0 failed (of 3)

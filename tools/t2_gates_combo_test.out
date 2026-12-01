@@ -6,12 +6,13 @@
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
  "all_gates_passed": true
 }
-ok   A all passing -> all_gates_passed True thr 48.49; {'main': True, 'F1_wrong_full': True, 'Allen_p16': True, 'F2_full': True, 'K1': True, 'C11_true': True, 'N1': True, 'C12': True} 
+ok   A all passing -> all_gates_passed True thr 48.49; {'main': True, 'F1_wrong_full': True, 'Allen_p16': True, 'F2_full': True, 'K1': True, 'C11_true': True, 'C11_plant': True, 'N1': True, 'C12': True} 
 {
  "passed_by_gate": {
   "main": false,
@@ -20,6 +21,7 @@ ok   A all passing -> all_gates_passed True thr 48.49; {'main': True, 'F1_wrong_
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -34,6 +36,7 @@ ok   B F1_null fails (3 nulls above threshold) failed entries ['main']
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -48,6 +51,7 @@ ok   C F1_wrong_full fails (3 self-gated wrong rows) failed entries ['F1_wrong_f
   "F2_full": false,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -62,6 +66,7 @@ ok   D F2_full fails (dec_train) failed entries ['F2_full']
   "F2_full": true,
   "K1": false,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -76,6 +81,7 @@ ok   E K1 fails failed entries ['K1']
   "F2_full": true,
   "K1": true,
   "C11_true": false,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -90,6 +96,22 @@ ok   F C11_true fails failed entries ['C11_true']
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": false,
+  "N1": true,
+  "C12": true
+ },
+ "all_gates_passed": false
+}
+ok   F2 C11 plant missed (both detectors within 3 SE, Reading A) failed entries ['C11_plant'] 
+{
+ "passed_by_gate": {
+  "main": true,
+  "F1_wrong_full": true,
+  "Allen_p16": true,
+  "F2_full": true,
+  "K1": true,
+  "C11_true": true,
+  "C11_plant": true,
   "N1": false,
   "C12": true
  },
@@ -104,6 +126,7 @@ ok   G N1 fails failed entries ['N1']
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": false
  },
@@ -118,6 +141,7 @@ ok   H C12 stop file present failed entries ['C12']
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
@@ -127,6 +151,8 @@ ok   H2 Allen p16 must-fail does not exceed nominal failed entries ['Allen_p16']
 ok   I F2 shortcut family absent -> stop stopped: gate entries missing: ['F2_dec_train']
 ok   J F1 shortcut family empty -> stop stopped: an F1/F2 family is empty
 ok   K F2 full-path family absent -> stop stopped: F2 full path: a decoy family is missing or empty
+ok   K2 F1 wrong: full-path n != shortcut n -> stop (A6.8) stopped: F1(b): full-path n 217 != shortcut n 218 (A6.8)
+ok   K3 F2 full path: a family n != plan's count -> stop (A6.8) stopped: F2 dec_sg: shortcut n 4, full n 3, want 4 (A6.8)
 {
  "passed_by_gate": {
   "main": true,
@@ -135,10 +161,11 @@ ok   K F2 full-path family absent -> stop stopped: F2 full path: a decoy family 
   "F2_full": true,
   "K1": true,
   "C11_true": true,
+  "C11_plant": true,
   "N1": true,
   "C12": true
  },
  "all_gates_passed": true
 }
 ok   L restored inputs -> True again 
-13 passed, 0 failed (of 13)
+16 passed, 0 failed (of 16)

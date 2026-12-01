@@ -1,0 +1,15 @@
+ok   clean SURVIVES: band SURVIVES, clauses S=True D=False, outside None
+ok   clean DIES by R: band DIES, clauses S=False D=True, outside None
+ok   clean DIES by CI_hi: band DIES, clauses S=False D=True, outside None
+ok   clean INCONCLUSIVE: band INCONCLUSIVE, clauses S=False D=False, outside None
+ok   INCONCLUSIVE: R above bar, CI_lo not above 1: band INCONCLUSIVE, clauses S=False D=False, outside None
+ok   overlap -> INCONCLUSIVE (A6.9): band INCONCLUSIVE, clauses S=True D=True, outside above
+ok   mirror -> DIES (A6.9): band DIES, clauses S=False D=True, outside below
+ok   R = 1.10 exactly (>=: SURVIVES clause holds): band SURVIVES, clauses S=True D=False, outside None
+ok   CI_lo = 1.00 exactly (>: SURVIVES clause fails): band INCONCLUSIVE, clauses S=False D=False, outside None
+ok   CI_hi = 1.10 exactly (<: DIES clause fails): band INCONCLUSIVE, clauses S=False D=False, outside None
+ok   R = 1.00 exactly (<: DIES-by-R fails): band INCONCLUSIVE, clauses S=False D=False, outside None
+ok   R = 1.10, CI_hi = 1.10, CI_lo > 1 (SURVIVES, not DIES): band SURVIVES, clauses S=True D=False, outside None
+ok   R = 1.10, CI_hi just below 1.10 (overlap): band INCONCLUSIVE, clauses S=True D=True, outside above
+ok   planted wrong ruling (overlap -> SURVIVES) is caught by exactly the 2 overlap cases: ['overlap -> INCONCLUSIVE (A6.9)', 'R = 1.10, CI_hi just below 1.10 (overlap)']
+13 of 13 cases passed; plant caught
