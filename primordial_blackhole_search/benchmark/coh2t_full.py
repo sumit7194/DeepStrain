@@ -188,7 +188,8 @@ def _run(todo):
             refs.unlink(missing_ok=True)
         D.log(f"full {key} (tid {c['tid']}): prep {t_prep:.1f} s, score {meta['score_seconds']} s, "
               f"self-gates H1 {len(done['H1']['self_gates'])} L1 {len(done['L1']['self_gates'])} | "
-              f"({j + 1}/{len(todo)}) {(time.time() - t_start) / 3600:.3f} h | footprint {L.peak_footprint_mb()} MB")
+              f"({j + 1}/{len(todo)}) {(time.time() - t_start) / 3600:.3f} h | footprint now {L.footprint_now_mb()} MB, "
+              f"peak {L.peak_footprint_mb()} MB")
 
 
 def score_one(z, meta, vser):
