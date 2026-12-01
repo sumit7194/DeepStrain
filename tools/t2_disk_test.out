@@ -1,7 +1,6 @@
-FAIL no DISK_NEED_GB refused: wanted 8, got 7
-FAIL non-numeric DISK_NEED_GB refused: wanted 8, got 7
-FAIL need 100000 GB x 1.2 > free refused: wanted 8, got 7
-FAIL need 0.01 GB starts: wanted 0, got 7
-grep: benchmark/state/t2disk_d.log: No such file or directory
-FAIL the started job ran in the stub set: wanted 0, got 1
-0 passed, 5 failed (of 5)
+ok   no DISK_NEED_GB refused: exit 8
+ok   non-numeric DISK_NEED_GB refused: exit 8
+ok   need 100000 GB x 1.2 > free refused: exit 8
+ok   need 0.01 GB starts: exit 0
+ok   the started job ran in the stub set: exit 0
+5 passed, 0 failed (of 5)
