@@ -601,3 +601,17 @@ O3b data, the full-path wrong-template scores are measured once on the tuning se
   - **passes > x\* (2):** F1 wrong-template on the full path is EXPECTED to fail on O3b. The fresh launch is HELD.
     The choice goes to Sumit through the Bridge: run as registered, knowing it likely ends NOT PASSED, or stop the
     line here.
+
+### A5.3 result (2026-12-01; appended after the measurement; updates A5.2's first risk line)
+
+Measured once as A5.3 states, at main 7cae9b2 through the launch guard (`coh2t_full.py run wrong`, then `reduce`, then
+`tools/t2_f1wrong_tuning.py`); output `results/coh2t/t2/f1wrong_tuning/f1wrong_tuning.json`, write-once.
+- **Passes: 1 of 218 (x\* = 2) ⇒ the pre-stated use is "proceed".** No score is above the threshold; the one pass is
+  a self-created gate (injection 75448, L1).
+- **Full-path top three: 60.18, 59.88 and 58.82 (0.965, 0.960, 0.943 of the 62.36 threshold).** On the shortcut
+  they were 61.64, 60.57 and 58.82 (0.988, 0.971, 0.943). Median full/shortcut ratio over the 218 pairs: **0.995**.
+  So on these data the full path reads slightly LOWER than the shortcut on wrong templates, not ~6 % higher.
+- **Self-gates:** 1 of 218 wrong-template rows (previously 0 of 21 rows seen).
+- **What it does not say.** Margins stay thin (the highest score is 3.5 % under threshold; two more passes of either
+  kind would fail the gate). O3b's threshold and wrong-template population differ, so this is indicative, not a prediction.
+  F1 wrong-template on the full path remains the likeliest single failure. Nothing in §7, A1–A5 or the code changes.
