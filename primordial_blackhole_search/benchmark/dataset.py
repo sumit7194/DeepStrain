@@ -89,6 +89,17 @@ def shared(path):
     return p
 
 
+STUB_CAPS = {"y1_templates": 6, "boxes": 2, "k1_realisations": 1, "k1_samples": 40, "y1_fg_realisations": 1,
+             "full_candidates": 3, "c11_injections": 6, "decoys": 4}
+
+
+def stub_cap(name):
+    """A COUNT cap for the test stub only (plan §4c): None unless T2_SET=fresh_stub (refused without T2_TEST=1). Call
+    sites may only shorten a loop with it, never change a path, a statistic or a branch."""
+    assert name in STUB_CAPS, f"unknown stub cap {name!r}"
+    return STUB_CAPS[name] if SET == "fresh_stub" else None
+
+
 def segments():
     return json.loads(MANIFEST.read_text())["test"]
 
