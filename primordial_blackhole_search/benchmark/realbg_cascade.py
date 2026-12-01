@@ -198,7 +198,8 @@ def process_series(det, gps, mode, templates):
 
 
 # ------------------------------------------------------------------ stage 1: Y1 candidates and caught injections
-def caught():
+def _caught_bg():
+    """caught's bg part (thr1, n1, T, the stage-1 candidates, the Y1 thresholds), from the bg slides alone."""
     import evaluate as E
     sub = DS.SUB / "y1"
     bg, T, _ = E.background(sub)
@@ -210,6 +211,27 @@ def caught():
         for t, s in tr[tr[:, 1] > thr1][:, :2]:
             i = next(j for j, g in enumerate(SEGS) if g <= t < g + C.SEGMENT_LEN)
             cands.setdefault(f"{k}_{i}", []).append(int(np.floor((t - SEGS[i]) * FS / BIN)))
+    y1thr = {far: float(bg[int(np.floor(per_year * T / E.YEAR_S))]) for far, per_year in TARGETS.items()}
+    return dict(thr1=thr1, n1=n1, T=T, y1_thresholds=y1thr, candidates=cands)
+
+
+def caught_bg():
+    """T2 A3.4: the bg part alone (6(a)-(c), before any fg exists); write-once."""
+    out = STATE / "caught_bg.json"
+    assert not out.exists(), f"{out} exists: write-once"
+    atomic_json(out, _caught_bg())
+    log("stage 1 (bg phase) written")
+
+
+def caught():
+    import evaluate as E
+    sub = DS.SUB / "y1"
+    part = _caught_bg()
+    if (STATE / "caught_bg.json").exists():         # A3.4: the bg part must be identical to the bg phase's
+        want = json.loads((STATE / "caught_bg.json").read_text())
+        assert json.loads(json.dumps(part)) == want, "caught's bg part differs from caught_bg.json"
+    bg, T, _ = E.background(sub)
+    n1, thr1, cands = part["n1"], part["thr1"], part["candidates"]
     inj = E.injection_table()
     loudest, _ = E.injection_loudest(sub, inj)
     y1thr = {}
@@ -548,6 +570,8 @@ if __name__ == "__main__":
             process_series(sys.argv[2], int(sys.argv[3]), mode, tpl)
     elif cmd == "caught":
         caught()
+    elif cmd == "caught_bg":
+        caught_bg()
     elif cmd == "fg":
         fg_segment(int(sys.argv[2]))
     elif cmd == "g3":

@@ -131,10 +131,9 @@ def y1_triggers(h, lv_src, g):
     return keep, t[keep], net[keep]
 
 
-def plan():
+def _bg_candidates(segs, st):
+    """plan's bg part, verbatim: Y1's bg triggers above thr1, reproduced from the bins and checked against caught.json."""
     import csv
-    segs = segments()
-    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
     thr1 = st["thr1"]
     z = {g: np.load(DS.RESULTS / "y1_bins" / f"noise_{g}.npz") for g in segs}
     get = lambda g, d: {k: z[g][f"{d}_{k}"] for k in ("val", "off", "tid")}
@@ -170,6 +169,12 @@ def plan():
         got.setdefault(f"{c['k']}_{c['i']}", []).append(c.pop("bin102"))
     n_bad = sum(sorted(got.get(key, [])) != v for key, v in want.items())
     assert n_bad == 0 and set(got) <= set(want), f"{n_bad} (slide, segment) cells disagree with caught.json"
+    return cands, n_floor
+
+
+def _fg_candidates(segs, st):
+    """plan's fg part, verbatim: caught injections at their Y1 trigger."""
+    cands = []
     # foreground: caught injections at their Y1 trigger
     caught = {r["id"]: r for r in st["rows"] if r["caught"]}
     trig = {x["id"]: x for p in sorted((DS.RESULTS / "y1_bins").glob("fg_*.json")) for x in json.loads(p.read_text())}
@@ -179,6 +184,16 @@ def plan():
         m = int(round((x["time"] - r["segment"]) * FS))
         cands.append(dict(kind="fg", k=0, i=i, iL=i, i_c=m, tid=int(x["tid"]), y1=float(x["stat"]), inj=iid,
                           valid=bool(EDGE_LO <= m <= EDGE_HI)))
+    return cands
+
+
+def plan():
+    import csv
+    segs = segments()
+    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
+    thr1 = st["thr1"]
+    cands, n_floor = _bg_candidates(segs, st)
+    cands += _fg_candidates(segs, st)
     import y1_bank as Y1
     mcs = np.asarray(Y1.MCS, dtype=np.float64)
     fg_c = [c for c in cands if c["kind"] == "fg"]
@@ -234,6 +249,85 @@ def plan():
                 n_boxes=len(boxes), n_caughtjson_bin_rounding=n_floor, thr1=thr1, half_width=HALF_WIDTH, edge_s=[EDGE_LO / FS, EDGE_HI / FS])
     atomic_json(STATE / "plan.json", dict(summary=summ, boxes=boxes, mcs=[float(m) for m in mcs], candidates=cands))
     log(f"plan: {summ}")
+
+
+def _allen_candidates(twins):
+    """plan's C11 part, verbatim (family [SEED, 2], drawn over the twin candidates)."""
+    out = []
+    rng_a = np.random.default_rng([SEED, 2])
+    for fam in ALLEN:
+        for _ in range(N_ALLEN):
+            t = twins[int(rng_a.integers(len(twins)))]
+            out.append(dict(kind=fam, k=t["k"], i=t["i"], iL=t["iL"], tid=t["tid"], y1=None, i_c=t["i_c"], valid=True,
+                            inj_par={det: dict(dt=float(rng_a.uniform(-0.5, 0.5)), rho=float(rng_a.uniform(8, 25)),
+                                               u=float(rng_a.uniform(0, 1)), v=float(rng_a.uniform(-1, 1)))
+                                     for det in ("H1", "L1")}))
+    return out
+
+
+def _write_plan(cands, extra):
+    import y1_bank as Y1
+    mcs = np.asarray(Y1.MCS, dtype=np.float64)
+    boxes = sorted({c["tid"] for c in cands if c["valid"]})
+    summ = dict(n_by_kind={k: sum(c["kind"] == k for c in cands) for k in KINDS}, n_boxes=len(boxes),
+                half_width=HALF_WIDTH, edge_s=[EDGE_LO / FS, EDGE_HI / FS], **extra)
+    atomic_json(STATE / "plan.json", dict(summary=summ, boxes=boxes, mcs=[float(m) for m in mcs], candidates=cands))
+    log(f"plan: {summ}")
+
+
+def plan_bg():
+    """T2 fresh stage, phase 1 (A2, A3.4; 6(a)-(c), before any fg exists): bg, twin and the Allen families, from the
+    bg-phase stage-1 record (caught_bg.json). Same rules and seed families as plan(); step T's K1-(A) maxima are not
+    built (T2's K1 has its own plan, coh2t_k1mt). Write-once; plan_bg.json is kept as the reference for plan_fg."""
+    assert DS.FRESH, "plan_bg is for a fresh set (the tuning plan is plan())"
+    ref = STATE / "plan_bg.json"
+    assert not ref.exists(), f"{ref} exists: write-once"
+    segs = segments()
+    st = json.loads((DS.STATE / "realbg" / "caught_bg.json").read_text())
+    cands, n_floor = _bg_candidates(segs, st)
+    bg_v = [c for c in cands if c["kind"] == "bg" and c["valid"]]
+    cands += [dict(c, kind="twin") for c in bg_v]
+    cands += _allen_candidates([c for c in cands if c["kind"] == "twin"])
+    for n, c in enumerate(cands):
+        c["n"] = n
+    _write_plan(cands, dict(phase="bg", thr1=st["thr1"], n_caughtjson_bin_rounding=n_floor))
+    atomic_json(ref, dict(candidates=cands))
+
+
+def plan_fg(plant_reorder=False):
+    """Phase 2 (A2): fg, null and wrong from the full stage-1 record (caught.json), then the F2 decoys (scored only
+    after calib), APPENDED: every phase-1 record must be byte-identical before and after (asserted; the plant
+    reorders the phase-1 records first and must trip it)."""
+    assert DS.FRESH, "plan_fg is for a fresh set"
+    import y1_bank as Y1
+    segs = segments()
+    ref = json.loads((STATE / "plan_bg.json").read_text())["candidates"]
+    pl = load_plan()
+    assert pl["summary"].get("phase") == "bg", "plan_fg runs once, on the phase-1 plan"
+    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
+    cands = pl["candidates"]
+    if plant_reorder:
+        cands = cands[1:] + cands[:1]
+    mcs = np.asarray(Y1.MCS, dtype=np.float64)
+    fg_c = _fg_candidates(segs, st)
+    new = list(fg_c)
+    new += [dict(c, kind="null") for c in fg_c]
+    new += [dict(c, kind="wrong", tid=int(np.argmin(np.abs(np.log(mcs / (mcs[c["tid"]] * WRONG_MC))))),
+                 tid_y1=c["tid"]) for c in fg_c]
+    bg_v = [c for c in cands if c["kind"] == "bg" and c["valid"]]
+    rng = np.random.default_rng(SEED)                      # plan()'s decoy draw, verbatim
+    for fam in DECOYS:
+        for j in rng.choice(len(bg_v), N_DECOY, replace=False):
+            c = dict(bg_v[int(j)], kind=fam)
+            c.pop("n", None)
+            c["decoy"] = decoy_params(fam, rng)
+            new.append(c)
+    for n, c in enumerate(new, start=len(cands)):
+        c["n"] = n
+    out = cands + new
+    assert json.dumps(out[:len(ref)], sort_keys=True) == json.dumps(ref, sort_keys=True), \
+        "plan_fg: the phase-1 records changed (A2 append-only rule)"
+    _write_plan(out, dict(phase="fg", thr1=st["thr1"]))
 
 
 def decoy_params(fam, rng):
@@ -2016,4 +2110,4 @@ if __name__ == "__main__":
     else:
         dict(plan=plan, golden=golden, prepseries=prepseries, vseries=vseries, run=run, calib=calib,
              twinexact=twinexact, k1precheck=k1precheck, k1perfect=k1perfect, k1diag=k1diag, k2select=k2select, k2run=k2run, n1=n1, checki=checki, c19check=c19check, gridstats=gridstats, hashseries=hashseries, dropseries=dropseries, remaining=remaining,
-             status=status, c12arb=c12arb)[cmd](*[None if v == "-" else v for v in a[2:]])
+             status=status, c12arb=c12arb, plan_bg=plan_bg, plan_fg=plan_fg)[cmd](*[None if v == "-" else v for v in a[2:]])

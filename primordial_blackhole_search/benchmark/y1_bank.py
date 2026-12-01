@@ -30,6 +30,7 @@ full-bank background, so Y1's sensitivity is conservative; the golden measures h
 """
 import csv
 import gc
+import hashlib
 import importlib.util
 import json
 import os
@@ -420,18 +421,41 @@ def write_sub(path, t, s):
     os.replace(tmp, path)
 
 
-def submit():
+def _write_bg(dest):
+    """The background slides bg_k*.csv from the per-segment noise bins (submit's bg part, unchanged)."""
     import evaluate as E
     segs = MAN["test"]
     z = {g: np.load(STATE / f"noise_{g}.npz") for g in segs}
     get = lambda g, d: {k: z[g][f"{d}_{k}"] for k in ("val", "off", "tid")}
-    SUB.mkdir(parents=True, exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
     for k in range(E.N_SLIDES + 1):
         tt, ss = [], []
         for i, g in enumerate(segs):
             t, s = series_triggers(get(g, "H1"), get(segs[(i + k) % len(segs)], "L1"), g)
             tt.append(t); ss.append(s)
-        write_sub(SUB / f"bg_k{k}.csv", np.concatenate(tt), np.concatenate(ss))
+        write_sub(dest / f"bg_k{k}.csv", np.concatenate(tt), np.concatenate(ss))
+    return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(dest.glob("bg_k*.csv"))}
+
+
+BG_PHASE = SUB / "bg_phase.json"
+
+
+def submit_bg():
+    """T2 A3.4: the bg part of the submission alone (6(a), before any fg exists); its file hashes recorded, write-once."""
+    assert not BG_PHASE.exists(), f"{BG_PHASE} exists: write-once"
+    sha = _write_bg(SUB)
+    tmp = BG_PHASE.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(sha256=sha), indent=1)); os.replace(tmp, BG_PHASE)
+    log(f"Y1 BACKGROUND SUBMISSION WRITTEN ({len(sha)} slides)")
+
+
+def submit():
+    if BG_PHASE.exists():          # A3.4: the full submission's bg part must be byte-identical to the bg phase's
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=STATE) as td:
+            again = _write_bg(Path(td))
+        want = json.loads(BG_PHASE.read_text())["sha256"]
+        assert again == want, f"bg part differs from the bg phase: {sorted(k for k in want if again.get(k) != want[k])}"
+    _write_bg(SUB)
     trig = [x for p in sorted(STATE.glob("fg_*.json")) for x in json.loads(p.read_text())]
     assert len(trig) == len(test_rows()), (len(trig), "foreground incomplete")
     for r in range(I.K):
@@ -558,7 +582,7 @@ def _series_numpy(wc, chunks, D):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     {"golden": lambda: golden(step=int(sys.argv[2]) if len(sys.argv) > 2 else 1),
-     "confirm": lambda: golden(inj_segments=MAN["dev"][2:4], tag="_confirm"), "noise": noise, "submit": submit,
+     "confirm": lambda: golden(inj_segments=MAN["dev"][2:4], tag="_confirm"), "noise": noise, "submit": submit, "submit_bg": submit_bg,
      "fgwin": lambda: fgwin([int(v) for v in sys.argv[2].split(",")], int(sys.argv[3]) if len(sys.argv) > 3 else None),
      "fg": lambda: fg(int(sys.argv[2]) if len(sys.argv) > 2 else 2, one_pass=len(sys.argv) > 3 and sys.argv[3] == "one"),
      "fgloop": fgloop}[cmd]()

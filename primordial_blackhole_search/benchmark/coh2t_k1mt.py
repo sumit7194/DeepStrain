@@ -33,12 +33,22 @@ import numpy as np
 import coh2t_drive as D
 
 L_MAX, P_GATE, PILOT_R = 128, 16, 98
-GATE_R = tuple(range(10, 22))                   # T2 §3.2 erratum 3 (the Bridge 2026-11-30): R = 12 fresh FIR realisations
-PER_R = 8334                                    # 12 x 8,334 = 100,008 samples (smallest R with 0 exhaustions, plus one)
-assert len(GATE_R) == 12 and not set(GATE_R) & (set(range(8)) | {98, 99}), "gate realisations must be fresh"
+T2 = D.OUT / "t2"
+USED_R = set(range(8)) | set(range(10, 22)) | {98, 99}   # step T K1 (0-7), the tuning gate (10-21), pilot, pre-check
+FRESH_R0 = 30                                   # T2 A3.2 (the Bridge 2026-12-01): fresh K1 indices r = 30 .. 29 + R
+N_MC_MIN = 100_000
+SIZING = T2 / "k1mt_sizing.json"
+if D.DS.FRESH:                                  # A3.1: R from erratum 3's rule applied to the fresh plan (size, below)
+    _sz = json.loads(SIZING.read_text()) if SIZING.exists() else None
+    GATE_R = tuple(range(FRESH_R0, FRESH_R0 + _sz["R"])) if _sz else ()
+    PER_R = _sz["per_realisation"] if _sz else None
+    assert not set(GATE_R) & USED_R, "fresh K1 indices collide with an index already used"
+else:
+    GATE_R = tuple(range(10, 22))               # T2 §3.2 erratum 3 (the Bridge 2026-11-30): R = 12 fresh FIR realisations
+    PER_R = 8334                                # 12 x 8,334 = 100,008 samples (smallest R with 0 exhaustions, plus one)
+    assert len(GATE_R) == 12 and not set(GATE_R) & (set(range(8)) | {98, 99}), "gate realisations must be fresh"
 assert PILOT_R not in GATE_R and PILOT_R != 99
 assert not {(2, 24), (3, 24), (3, 25)} & D.SEED_FAMILIES, "new seed families collide with a registered family"
-T2 = D.OUT / "t2"
 STATE = D.STATE / "k1mt"
 BAL_MED, BAL_P99 = 0.005, 0.02                  # the Bridge's balance bar (pooled, per detector)
 
@@ -208,6 +218,33 @@ def pilotclean():
     print(json.dumps(rec, indent=1))
 
 
+def size(r_max=40):
+    """T2 A3.1: erratum 3's rule on the FRESH plan, before any fresh K1 noise: for R = 8 .. r_max, realisations
+    r = 30 .. 29 + R with ceil(100,000 / R) samples each, the exact assignment and slot draws the plan would make,
+    exhaustions counted. Fresh R = the smallest R with 0 exhaustions, plus one (itself asserted to have 0). Uses the
+    twin candidates' (box, segment, time) only: bg side, no statistic, no fg. Write-once."""
+    global GATE_R, PER_R
+    assert D.DS.FRESH, "size is the fresh-set rule (the tuning R is erratum 3's)"
+    assert not SIZING.exists(), f"{SIZING.name} exists: write-once"
+    twins = twins_all()
+    table = {}
+    for R in range(8, r_max + 1):
+        GATE_R, PER_R = tuple(range(FRESH_R0, FRESH_R0 + R)), -(-N_MC_MIN // R)
+        table[R] = dict(per_realisation=PER_R, exhaustions=sum(len(build(r, twins)[1]) for r in GATE_R))
+        D.log(f"k1mt size: R {R}: {table[R]}")
+        if table[R]["exhaustions"] == 0 and (R - 1) in table and table[R - 1]["exhaustions"] == 0:
+            break
+    r0 = min(R for R, t in table.items() if t["exhaustions"] == 0)
+    assert r0 + 1 in table and table[r0 + 1]["exhaustions"] == 0, "the chosen R (smallest + 1) must itself have 0"
+    rec = dict(rule="erratum 3 on the fresh plan (A3.1): smallest R with 0 exhaustions, plus one",
+               R=r0 + 1, per_realisation=table[r0 + 1]["per_realisation"], r=[FRESH_R0, FRESH_R0 + r0],
+               n_twin=len(twins), table=table, inputs="twin candidates' box, segment and time only (bg side)",
+               model="Claude Opus 5.5")
+    SIZING.parent.mkdir(parents=True, exist_ok=True)
+    SIZING.write_text(json.dumps(rec, indent=1))
+    print(json.dumps({k: v for k, v in rec.items() if k != "table"}))
+
+
 def gate():
     import coh2t
     import coh2t_reduce as R
@@ -258,6 +295,6 @@ def gate():
 
 if __name__ == "__main__":
     a = sys.argv
-    {"balance": balance, "plan": lambda: print(json.dumps({k: v for k, v in make_plan(a[2]).items() if k != "candidates"})),
+    {"balance": balance, "size": size, "plan": lambda: print(json.dumps({k: v for k, v in make_plan(a[2]).items() if k != "candidates"})),
      "part": lambda: run_part(a[2], a[3]), "loop": lambda: loop(a[2]), "pilotclean": pilotclean,
      "gate": gate}[a[1]]()

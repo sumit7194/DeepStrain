@@ -39,9 +39,31 @@ def chirp_mass(m1, m2):
     return (m1 * m2) ** 0.6 / (m1 + m2) ** 0.2
 
 
-def table():
+def lock_seed(h):
+    """T2 registration §1 + plan §3: the fresh injection seed int(h[:8], 16), where h is the step-4 (p-locking) commit.
+    Refused unless h is a full 40-hex commit, an ancestor of HEAD, and holds reports/stepT2_lock.json AT h."""
+    import subprocess
+    root = B.parent.parent
+    git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
+    assert len(h) == 40 and all(c in "0123456789abcdef" for c in h), f"lock hash {h!r} is not a full 40-hex commit"
+    assert git("cat-file", "-e", f"{h}^{{commit}}").returncode == 0, f"{h} is not a commit"
+    assert git("merge-base", "--is-ancestor", h, "HEAD").returncode == 0, f"{h} is not an ancestor of HEAD"
+    assert git("cat-file", "-e", f"{h}:reports/stepT2_lock.json").returncode == 0, f"{h} holds no reports/stepT2_lock.json"
+    return int(h[:8], 16)
+
+
+def table(lock=None):
     man = json.loads(DS.MANIFEST.read_text())
-    rng = np.random.default_rng(SEED)
+    if DS.FRESH:                                   # T2: the fresh table needs the lock hash; the tuning table never does
+        assert lock is not None, "a fresh-set table needs --lock <step-4 hash>"
+        seed = lock_seed(lock)
+        assert not TABLE.exists(), f"{TABLE} exists: write-once"
+        DS.RESULTS.mkdir(parents=True, exist_ok=True)
+        (DS.RESULTS / "seed.json").write_text(json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)")))
+    else:
+        assert lock is None, "the tuning table has its own fixed seed"
+        seed = SEED
+    rng = np.random.default_rng(seed)
     rows = []
     for r in range(K):
         for g in man["test"]:
@@ -93,4 +115,7 @@ def add_signal(strain, seg_gps, sig, sig_start):
 
 
 if __name__ == "__main__":
-    {"table": table}[sys.argv[1]]()
+    if sys.argv[1] == "table":
+        table(sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "--lock" else None)
+    else:
+        raise SystemExit(__doc__)
