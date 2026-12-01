@@ -1,0 +1,15 @@
+{
+ "check": "T2 fresh-set switch: tuning regression (plan \u00a74d)",
+ "command": "coh2t_reduce.py evaluate 128 at 604d076",
+ "identical_excluding_env": true,
+ "env_committed": {
+  "commit": "49b5411fd3aa4ccc655970bd25d017c971d48ad6",
+  "dirty": true
+ },
+ "env_rerun": {
+  "commit": "70f3ecca56a2fabdd4abc871adc99d32280343d8",
+  "dirty": true
+ },
+ "committed_sha256": "236283e6497d70a14344fbdfdb907349620f4cc03234d024df649310f20e0768",
+ "model": "Claude Opus 5.5"
+}
