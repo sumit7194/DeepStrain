@@ -460,6 +460,28 @@ no F2 number on any fresh data). The F2 decoys move from 6(b) to 6(d).**
 - **Rejected (B):** freezing the C6 target at step T's tuning value would put a tuning-derived constant on O3b noise,
   which is exactly what C6 avoids.
 
+**Amendment A3 (2026-12-01; the Bridge's rulings on the fresh-set code; before the step-4 commit; no fresh data
+exists). Four points the single-pass tuning code left implicit, fixed now.**
+1. **Fresh K1 sizing: erratum 3's own rule, applied to the fresh plan.**
+   - The tuning R = 12 was the smallest R with 0 slot exhaustions on the TUNING twin candidates, plus one.
+   - On O3b, before any fresh K1 noise, the same no-noise dry run (`t2_checks/k1mt_exhaust.py`) runs on the fresh
+     plan. The fresh R is the smallest R with 0 exhaustions, plus one. Samples per realisation are
+     ⌈100,000 / R⌉, so N_MC ≥ 100,000.
+   - The per-R table is committed before any fresh K1 noise.
+   - **It uses candidate COUNTS per segment only:** bg side, no statistic, no fg.
+   - The bars, N_MC ≈ 100,000 and the statistic are unchanged.
+2. **Fresh K1 seed indices: r = 30 .. 29 + R**, disjoint from every index used so far: 0–7 (step T), 10–21 (the
+   tuning gate), 98 (pilot) and 99 (pre-check). This is asserted in code. Independent draws, not reused white noise
+   coloured by different PSDs.
+3. **Y1's T_REF on O3b.** Y1 projects its templates at a fixed reference time defined as "the first test
+   segment", so on O3b it is fresh test[0] = 1256665088. This follows Y1's own definition: a constant phase and
+   amplitude per template, with no data involved. Noted so it is on the record, not silent.
+4. **Two-phase stage 1.**
+   - Y1's `submit` and realbg's `caught` need the fg pass, but 6(a)–(c) run before any fg. So `submit_bg` and
+     `caught_bg` write the bg part only.
+   - The full `submit` / `caught` later assert that their bg part is byte-identical to the bg-phase output.
+   - A planted mismatch must trip that assert. This is the same pattern as `plan_bg` / `plan_fg` (A2).
+
 ## 7. Terminal rules, fixed now
 
 - **Burned once fetched:** once O3b strain is fetched, those 24 GPS are used. No redraw of O3b segments under T2.
