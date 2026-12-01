@@ -560,7 +560,7 @@ foreseen, not explained afterwards.
 |---|---|---|
 | **F1 wrong-template, full path, and the ONLY failure** | The full path does not separate wrong-template injections from the cascade's 1/day threshold at the registered margin (passes > x\*, a self-created gate counting as a pass). The second look's template selectivity is insufficient at this threshold on these data. | Anything about R. It is not "the cascade is less sensitive than Y1", and not "it would have survived". |
 | F1 wrong-template, shortcut | The same statement for the shortcut scoring | as above |
-| F1 nulls | Noise-only injections cross the threshold more often than the 1/1440 rate allows. The threshold's false-alarm calibration fails on these data. | that the twin or K1 background is wrong (K1 tests that) |
+| F1 nulls | Noise-only injections cross the threshold more often than the 1/1440 rate allows. The threshold's false-alarm calibration fails on these data. Its cause (the twin background, or something the background does not model) is not identified by F1 alone. | — |
 | F2 (i)/(ii)/(iii), shortcut | That decoy family crosses at > 2 %. The cascade is vulnerable to that glitch or drift class. For (i) and (ii) this is the binding test (A1.2). | — |
 | F2, full path | The same, with full-path conditioning. For (i) and (ii), a full-path failure is the stronger finding, since gating was expected to remove them (A1.2). | — |
 | P1 | The full path recovers < 0.90 of ρ_opt in a q stratum, or < 90 % of loud injections pass the twin threshold: a loss of recovered SNR | a false-alarm problem |
