@@ -22,6 +22,12 @@ export OMP_NUM_THREADS=2 VECLIB_MAXIMUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM
 # Bridge's outer, kernel-level layer; dataset.py's audit hook is the inner one).
 SBX=()
 if [ -n "${T2_SET:-}" ] && [ "$T2_SET" != tuning ]; then
+  # Disk (the Bridge, 2026-12-01): a fresh-set launch carries DISK_NEED_GB (benchmark/t2_fresh.py need <stage>) and is
+  # refused (exit 8) when free space is below need x 1.2.
+  case "${DISK_NEED_GB:-}" in ''|*[!0-9.]*) echo "refusing $NAME: fresh-set launch needs a numeric DISK_NEED_GB"; exit 8;; esac
+  FREE_GB=$(df -k "$PWD" | awk 'NR==2{printf "%.2f", $4 * 1024 / 1e9}')
+  awk -v f="$FREE_GB" -v n="$DISK_NEED_GB" 'BEGIN{exit !(f >= n * 1.2)}' || \
+    { echo "refusing $NAME: free disk ${FREE_GB} GB < DISK_NEED_GB ${DISK_NEED_GB} x 1.2"; exit 8; }
   SB=$S/t2_sandbox_$NAME.sb
   /usr/bin/python3 -I benchmark/dataset.py profile > "$SB" || { echo "refusing $NAME: no sandbox profile for T2_SET=$T2_SET"; exit 7; }
   SBX=(sandbox-exec -f "$SB")

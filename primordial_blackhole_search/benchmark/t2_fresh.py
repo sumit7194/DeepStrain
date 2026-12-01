@@ -30,6 +30,11 @@ RECYCLE = 50
 L = "128"
 ORDER = ("init", "fetch", "inject", "y1bg", "stage1bg", "s2bg", "k1", "fg", "gates", "verdict")
 MARK = DS.STATE / "t2_fresh"
+# Peak ADDITIONAL disk per stage, GB, from measured tuning-set file sizes (one segment file = 64 MiB float32; drops inside
+# a stage are not credited). run.sh refuses a fresh-set launch when free < DISK_NEED_GB x 1.2 (the Bridge, 2026-12-01).
+NEED_GB = dict(init=0.1, fetch=3.5, inject=0.1, y1bg=0.3, stage1bg=0.4, s2bg=4.0, k1=4.0, fg=3.9, gates=0.1,
+               verdict=0.1)
+MARGIN = 1.2
 REPO = B.parent.parent
 
 
@@ -97,6 +102,9 @@ def main():
     assert DS.SET in ("fresh_o3b", "fresh_stub"), "t2_fresh runs on a fresh set (T2_SET=fresh_o3b)"
     a = sys.argv[1:]
     stage = a[0]
+    if stage == "need":
+        print(NEED_GB[a[1]])
+        return
     if stage == "status":
         print(json.dumps({s: (MARK / s).read_text() if (MARK / s).exists() else None for s in ORDER}, indent=1))
         return
@@ -104,6 +112,8 @@ def main():
     assert not (MARK / stage).exists(), f"stage {stage} already finished"
     for prev in ORDER[:ORDER.index(stage)]:
         assert (MARK / prev).exists(), f"stage {stage}: stage {prev} has not finished"
+    free = shutil.disk_usage(B).free / 1e9
+    assert free >= NEED_GB[stage] * MARGIN, f"stage {stage}: free disk {free:.1f} GB < {NEED_GB[stage]} x {MARGIN} GB"
     if stage == "init":
         step(B / "fetch.py", "fresh_init")
     elif stage == "fetch":
@@ -134,11 +144,14 @@ def main():
         for mode in ("sizing", "plant", "valid"):
             step(B / "coh2t_c11true.py", mode)
     elif stage == "k1":                                                        # 6(c): before any fg (A2)
+        step(B / "coh2t_drive.py", "dropseries")                               # disk (b): hash-recorded in s2bg
         step(B / "coh2t_k1mt.py", "size")
         rs = json.loads((DS.RESULTS / "coh2t" / "t2" / "k1mt_sizing.json").read_text())
         for r in range(rs["r"][0], rs["r"][1] + 1):
             step(B / "coh2t_k1mt.py", "loop", r)
         step(B / "coh2t_k1mt.py", "gate")
+        for f in (DS.STATE / "coh2t" / "k1").glob("pyc_*.npy"):               # disk (b): the last FIR realisation
+            f.unlink()
     elif stage == "fg":                                                        # 6(d)
         assert committed(DS.RESULTS / "coh2t" / "t2" / "k1mt_gate.json"), "commit the fresh K1 gate first (6c)"
         step(B / "oracle_snr.py")                                              # Y0
@@ -147,12 +160,14 @@ def main():
         publish_y1("fg_*.json")
         step(B / "realbg_cascade.py", "caught")                                # asserts the bg part (A3.4)
         step(B / "coh2t_drive.py", "plan_fg")                                  # append-only (A2)
+        step(B / "coh2t_drive.py", "prepseries")                               # rebuilt, every hash checked
         run_kinds("fg,null,wrong")                                             # shortcut
-        step(B / "coh2t_full.py", "run", "fg,wrong")                           # full path (C-A, C-C)
-        step(B / "coh2t_drive.py", "calib", L)                                 # C6, from the fg pass (A2)
+        step(B / "coh2t_drive.py", "calib", L)                                 # C6, from the shortcut fg pass (A2)
         run_kinds("dec_sg,dec_train,dec_drift")                                # F2 shortcut
-        step(B / "coh2t_full.py", "run", "dec_sg,dec_train,dec_drift,sweep")   # F2 full path + drift sweep (A1.2)
         step(B / "coh2t_drive.py", "n1")
+        step(B / "coh2t_drive.py", "dropseries")                               # disk (b): the full path needs strain only
+        step(B / "coh2t_full.py", "run", "fg,wrong")                           # full path (C-A, C-C)
+        step(B / "coh2t_full.py", "run", "dec_sg,dec_train,dec_drift,sweep")   # F2 full path + drift sweep (A1.2)
         step(B / "coh2t_reduce.py", "reduce", L)
         step(B / "coh2t_full.py", "reduce")
         step(B / "coh2t_full.py", "evaluate")
