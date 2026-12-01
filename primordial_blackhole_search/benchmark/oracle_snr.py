@@ -18,14 +18,15 @@ B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B))
 from pbh.data import estimate_psd, whiten  # noqa: E402
 import injections as I  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
-CK = B / "state" / "oracle"
+CK = DS.STATE / "oracle"
 
 
 def segment(g, rows):
     out = {}
     for d in ("H1", "L1"):
-        x = np.load(B / "data" / f"{d}_{g}.npy").astype(np.float64)
+        x = np.load(DS.DATA / f"{d}_{g}.npy").astype(np.float64)
         psd = estimate_psd(x)
         for r in rows:
             sig, t0 = I.detector_signal(r, d)
@@ -39,10 +40,10 @@ def main():
         rows = [{k: (float(v) if k not in ("id", "realization", "segment") else int(v)) for k, v in r.items()}
                 for r in csv.DictReader(f)]
     tag = hashlib.sha256(I.TABLE.read_bytes()).hexdigest()  # a checkpoint counts only for the table it was made from
-    segs = [int(a) for a in sys.argv[1:]] or json.loads((B / "manifest.json").read_text())["test"]
+    segs = [int(a) for a in sys.argv[1:]] or DS.segments()
     for g in segs:
         ck = CK / f"{g}.json"
-        if (ck.exists() and json.loads(ck.read_text()).get("table_sha256") == tag) or not all((B / "data" / f"{d}_{g}.npy").exists() for d in ("H1", "L1")):
+        if (ck.exists() and json.loads(ck.read_text()).get("table_sha256") == tag) or not all((DS.DATA / f"{d}_{g}.npy").exists() for d in ("H1", "L1")):
             continue
         res = segment(g, [r for r in rows if r["segment"] == g])
         tmp = ck.with_suffix(".tmp"); tmp.write_text(json.dumps({"table_sha256": tag, **res})); os.replace(tmp, ck)
@@ -50,8 +51,8 @@ def main():
     cks = [json.loads(p.read_text()) for p in CK.glob("*.json")]
     done = {int(k): v for c in cks if c.get("table_sha256") == tag for k, v in c.items() if k != "table_sha256"}
     if len(done) == len(rows):
-        (B / "results").mkdir(exist_ok=True)
-        with open(B / "results" / "oracle_snr.csv", "w", newline="") as f:
+        DS.RESULTS.mkdir(parents=True, exist_ok=True)
+        with open(DS.RESULTS / "oracle_snr.csv", "w", newline="") as f:
             w = csv.writer(f); w.writerow(["id", "snr_H1", "snr_L1", "snr_net"])
             for i in sorted(done):
                 w.writerow([i, *(round(done[i][k], 4) for k in ("H1", "L1", "net"))])

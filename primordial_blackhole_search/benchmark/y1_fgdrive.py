@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 
 B = Path(__file__).resolve().parent
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 Y1 = str(B / "y1_bank.py")
-STATE = B / "state" / "y1"
+STATE = DS.STATE / "y1"
 K, PARTS = 8, 6
 
 for r in range(K):

@@ -22,6 +22,7 @@ import time
 import numpy as np
 
 import coh2t_drive as D
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 L, FS, NS = D.L, D.FS, D.NS
 L_MAX, P = 128, 16
@@ -89,7 +90,7 @@ def main(mode):
     for c in cands:
         by_box.setdefault(c["tid"], []).append(c)
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), D.Fine(dev)
 
     def w_snip_of(det, gps):

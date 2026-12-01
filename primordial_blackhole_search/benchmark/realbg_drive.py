@@ -9,9 +9,10 @@ import sys
 from pathlib import Path
 
 B = Path(__file__).resolve().parent
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 R = str(B / "realbg_cascade.py")
-STATE = B / "state" / "realbg"
-SEGS = json.loads((B / "manifest.json").read_text())["test"]
+STATE = DS.STATE / "realbg"
+SEGS = DS.segments()
 
 
 def step(*args):

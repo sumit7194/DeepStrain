@@ -1,0 +1,126 @@
+"""The T2 data-set switch (reports/stepT2_freshset_plan.md). [model: Claude Opus 5.5]
+
+The only place a data path is built. T2_SET selects the root:
+  tuning (default, or unset)   ROOT = benchmark/            (the O3a tuning set; every committed path unchanged)
+  fresh_o3b                    ROOT = benchmark/fresh_o3b/  (T2's fresh stage)
+  fresh_stub                   ROOT = benchmark/fresh_stub/ (tests only; refused unless T2_TEST=1)
+Each root holds its own manifest.json, data/, state/, results/, submissions/ and injections.csv.
+
+In a fresh set, an audit hook refuses any open (or directory listing) under the tuning trees unless the path is on
+the allowlist of set-independent inputs (SHARED, SHARED_DIRS). The kernel-level outer layer is sandbox_profile(),
+used by run.sh for every fresh-set launch (macOS sandbox-exec: deprecated by Apple, functional on this macOS).
+"""
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+B = Path(__file__).resolve().parent
+SETS = {"tuning": B, "fresh_o3b": B / "fresh_o3b", "fresh_stub": B / "fresh_stub"}
+SET = os.environ.get("T2_SET") or "tuning"
+if SET not in SETS:
+    raise SystemExit(f"T2_SET={SET!r} is not one of {sorted(SETS)}")
+if SET == "fresh_stub" and os.environ.get("T2_TEST") != "1":
+    raise SystemExit("T2_SET=fresh_stub is for the tests only: refused without T2_TEST=1")
+FRESH = SET != "tuning"
+ROOT = SETS[SET]
+MANIFEST = ROOT / "manifest.json"
+DATA = ROOT / "data"
+STATE = ROOT / "state"
+RESULTS = ROOT / "results"
+SUB = ROOT / "submissions"
+INJ = ROOT / "injections.csv"
+
+TUNING = [B / "manifest.json", B / "data", B / "state", B / "results", B / "submissions", B / "injections.csv"]
+# set-independent inputs a fresh run may read from the tuning tree (read-only), each with its reason
+SHARED = {
+    B / "results" / "coh2c" / "E1_phase_model.json": "the engine's phase-sign convention (a property of the code)",
+    B / "results" / "coh2" / "T1_mc_bias.json": "stage-1 chirp-mass bias p99: the registered box half-width",
+    B / "results" / "coh2" / "T_cost.json": "cost bookkeeping (per-template time), no data content",
+}
+SHARED_DIRS = {
+    B / "state" / "coh2t" / "grids": "template grids per (tid, L_max), built from the bank alone; sha256-checked",
+}
+GRID_MANIFEST = B / "t2_grid_manifest.json"          # committed at step 4: sha256 of every grid file
+E1 = B / "results" / "coh2c" / "E1_phase_model.json"
+T1_MC_BIAS = B / "results" / "coh2" / "T1_mc_bias.json"
+T_COST = B / "results" / "coh2" / "T_cost.json"
+TUNING_GRIDS = B / "state" / "coh2t" / "grids"
+
+
+def _real(p):
+    return os.path.realpath(os.fsdecode(p))
+
+
+_TUN = [_real(p) for p in TUNING]
+_OK = {_real(p) for p in SHARED}
+_OK_DIRS = [_real(p) for p in SHARED_DIRS]
+
+
+def tuning_violation(path):
+    """The tuning path if `path` is under a tuning tree and not on the allowlist, else None."""
+    rp = _real(path)
+    if not any(rp == t or rp.startswith(t + os.sep) for t in _TUN):
+        return None
+    if rp in _OK or any(rp == d or rp.startswith(d + os.sep) for d in _OK_DIRS):
+        return None
+    return rp
+
+
+def _hook(event, args):
+    if event in ("open", "os.listdir", "os.scandir", "glob.glob", "os.mkdir", "os.remove", "os.rename",
+                 "shutil.rmtree"):
+        p = args[0] if args else None
+        if isinstance(p, (str, bytes, os.PathLike)):
+            bad = tuning_violation(p)
+            if bad is not None:
+                raise PermissionError(f"T2 fresh run (T2_SET={SET}) touched tuning path {bad} [{event}]")
+
+
+if FRESH:
+    sys.addaudithook(_hook)
+
+
+def shared(path):
+    """A set-independent tuning-tree input (allowlisted); its path, unchanged in every set."""
+    p = Path(path)
+    assert _real(p) in _OK or any(_real(p).startswith(d + os.sep) for d in _OK_DIRS), f"{p} is not allowlisted"
+    return p
+
+
+def segments():
+    return json.loads(MANIFEST.read_text())["test"]
+
+
+_GRID_SHA = None
+
+
+def check_grid(path):
+    """Fresh sets: the grid file must match the committed sha256 manifest (the Bridge's ruling 1)."""
+    global _GRID_SHA
+    if not FRESH:
+        return
+    if _GRID_SHA is None:
+        _GRID_SHA = json.loads(GRID_MANIFEST.read_text())["sha256"]
+    h = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    want = _GRID_SHA.get(Path(path).name)
+    assert want == h, f"grid {Path(path).name}: sha256 {h[:12]} != manifest {str(want)[:12]}"
+
+
+def sandbox_profile():
+    """The sandbox-exec profile text for a fresh-set launch: deny reads and writes under the tuning trees, then
+    re-allow reads of the allowlist (SBPL: the last matching rule wins)."""
+    deny = " ".join(f'(subpath "{t}")' if Path(t).is_dir() or not Path(t).suffix else f'(literal "{t}")'
+                    for t in _TUN)
+    allow = " ".join([f'(literal "{p}")' for p in sorted(_OK)] + [f'(subpath "{d}")' for d in _OK_DIRS])
+    return f"(version 1)\n(allow default)\n(deny file-read* file-write* {deny})\n(allow file-read* {allow})\n"
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["profile"]:
+        sys.stdout.write(sandbox_profile())
+    elif sys.argv[1:] == ["where"]:
+        print(json.dumps(dict(set=SET, root=str(ROOT), fresh=FRESH)))
+    else:
+        raise SystemExit("usage: python benchmark/dataset.py profile | where")

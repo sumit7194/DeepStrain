@@ -24,9 +24,10 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B.parent))
 from pbh import config as C  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
-DATA, STATE = B / "data", B / "state"
-MANIFEST, STATE_F, PAUSE = B / "manifest.json", STATE / "fetch_state.json", STATE / "PAUSE"
+DATA, STATE = DS.DATA, DS.STATE
+MANIFEST, STATE_F, PAUSE = DS.MANIFEST, STATE / "fetch_state.json", STATE / "PAUSE"
 N_TEST, N_DEV = 24, 8
 TEST_FROM, O3A_END = 1249000000, 1253977218
 DEV_FROM = C.SCAN_START + C.SCAN_DAYS * 86400  # after the baselines' training scan window
@@ -71,7 +72,7 @@ def coincident(t0, t1, n, exclude):
 
 
 def discover():
-    m = json.loads((C.DATA_DIR / "manifest.json").read_text())
+    m = json.loads((C.DATA_DIR / "manifest.json").read_text())  # tuning-only (O3a discovery; pbh data, not a T2 tree)
     used = {g for d in m.values() for v in d.values() for g in v}
     test, n_ev_t = coincident(TEST_FROM, O3A_END, N_TEST, used)
     dev, n_ev_d = coincident(DEV_FROM, TEST_FROM, N_DEV, used)
@@ -154,8 +155,23 @@ def fetch_one(ifo, gps):
     return {"gwosc_url": urls[0], "gwosc_sha256": raw_sha, "npy_sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
 
 
+def fresh_init():
+    """T2 (registration §1): the fresh set's manifest from the committed O3b selection (fresh_manifest_o3b.json,
+    2f40ce4), write-once. Its sha256 map is filled by fetch and committed before any Y0 / Y1 / S2 step."""
+    assert DS.SET == "fresh_o3b", "fresh_init writes the fresh_o3b manifest only (T2_SET=fresh_o3b)"
+    assert not MANIFEST.exists(), f"{MANIFEST} exists: write-once"
+    sel = json.loads((B / "fresh_manifest_o3b.json").read_text())
+    assert len(sel["fresh"]) == N_TEST and sel["strain_fetched"] is False, "unexpected O3b selection record"
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    atomic_json(MANIFEST, {"run": "O3b", "segment_len_s": C.SEGMENT_LEN, "sample_rate": C.SAMPLE_RATE,
+                           "flags": ["H1_DATA", "L1_DATA"], "selection": "benchmark/fresh_manifest_o3b.json (2f40ce4)",
+                           "test": sel["fresh"], "dev": [], "sha256": {}})
+    log(f"fresh manifest: {len(sel['fresh'])} O3b segments -> {MANIFEST}")
+    return 0
+
+
 def fetch():
-    DATA.mkdir(exist_ok=True); STATE.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True); STATE.mkdir(parents=True, exist_ok=True)
     man = json.loads(MANIFEST.read_text())
     st = json.loads(STATE_F.read_text()) if STATE_F.exists() else {"failures": {}, "skipped": []}
     units = [(i, g) for g in man["test"] + man["dev"] for i in ("H1", "L1")]
@@ -202,4 +218,4 @@ def fetch():
 
 
 if __name__ == "__main__":
-    sys.exit({"discover": discover, "fetch": fetch}[sys.argv[1]]())
+    sys.exit({"discover": discover, "fetch": fetch, "fresh_init": fresh_init}[sys.argv[1]]())

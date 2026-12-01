@@ -1,0 +1,9 @@
+ok   control: unsandboxed numpy.fromfile of tuning data: ok
+ok   sandboxed numpy.fromfile of the allowlisted E1: ok
+ok   sandboxed numpy.fromfile of tuning data (C-level): fail
+ok   control: unsandboxed cat of the tuning manifest: ok
+ok   sandboxed subprocess cat of the tuning manifest: fail
+ok   sandboxed write into the tuning state tree: fail
+ok   sandboxed read of the allowlisted E1: ok
+ok   sandboxed write into the fresh tree: ok
+8 passed, 0 failed (of 8)

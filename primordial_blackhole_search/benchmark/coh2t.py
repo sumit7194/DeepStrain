@@ -19,9 +19,10 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B)); sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B.parent.parent / "tools"))
 from pbh import config as C  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 FS = C.SAMPLE_RATE
-OUT = B / "results" / "coh2t"
+OUT = DS.RESULTS / "coh2t"
 V_ARGS = dict(segment=8, short_segment=0.25, psd_long_segment=512, psd_duration=8, psd_stride=4,
               psd_avg_method="median", low_freq=50.0, high_freq=480.0)
 MIN_EXPECTED_PSDVAR = 0.65
@@ -41,7 +42,7 @@ def psd_variation(det, gps):
     import realbg_cascade as R
     from pycbc.psd.variation import calc_filt_psd_variation
     from pycbc.types import TimeSeries
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     x *= R.gate_window(det, gps)[0]
     return calc_filt_psd_variation(TimeSeries(x, delta_t=1.0 / FS, epoch=gps), **V_ARGS)
 
@@ -65,7 +66,7 @@ def s0(det="H1", gps=None):
     when chi2_r' > 1; v < 0.65 treated as 1; and the result matches pycbc.events.ranking.newsnr_sgveto_psdvar with a
     neutral sine-Gaussian chi^2 (sgchisq = 1) wherever that function applies."""
     from pycbc.events.ranking import newsnr_sgveto_psdvar
-    segs = json.loads((B / "manifest.json").read_text())["test"]
+    segs = DS.segments()
     gps = int(gps or segs[0])
     t0 = time.time()
     pv = psd_variation(det, gps)

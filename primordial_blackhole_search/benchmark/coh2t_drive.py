@@ -60,12 +60,13 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B)); sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B.parent.parent / "tools"))
 import coh2c_local as L  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 from pbh import config as C  # noqa: E402
 
 FS, NS = L.FS, L.NS
 N = C.SEGMENT_LEN * FS
-STATE = B / "state" / "coh2t"
-OUT = B / "results" / "coh2t"
+STATE = DS.STATE / "coh2t"
+OUT = DS.RESULTS / "coh2t"
 HALF_WIDTH = 0.022                 # D5: uniform 2.20 % chirp-mass half-width
 K_PEAKS = 5                        # registration §3: chi^2 at the top K = 5 peaks per detector
 P_BINS = (4, 8, 16)                # registration §4: one pass serves all three p
@@ -109,7 +110,7 @@ def log(msg):
 
 
 def segments():
-    return json.loads((B / "manifest.json").read_text())["test"]
+    return DS.segments()
 
 
 # ------------------------------------------------------------------ plan: candidates and boxes (CPU, numpy only)
@@ -133,13 +134,13 @@ def y1_triggers(h, lv_src, g):
 def plan():
     import csv
     segs = segments()
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
+    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
     thr1 = st["thr1"]
-    z = {g: np.load(B / "results" / "y1_bins" / f"noise_{g}.npz") for g in segs}
+    z = {g: np.load(DS.RESULTS / "y1_bins" / f"noise_{g}.npz") for g in segs}
     get = lambda g, d: {k: z[g][f"{d}_{k}"] for k in ("val", "off", "tid")}
     cands, n_bad = [], 0
     for k in range(24):
-        with open(B / "submissions" / "y1" / f"bg_k{k}.csv") as f:
+        with open(DS.SUB / "y1" / f"bg_k{k}.csv") as f:
             csv_rows = np.array([[float(r["time"]), float(r["stat"])] for r in csv.DictReader(f)])
         tt, ss, info = [], [], []
         for i, g in enumerate(segs):
@@ -171,7 +172,7 @@ def plan():
     assert n_bad == 0 and set(got) <= set(want), f"{n_bad} (slide, segment) cells disagree with caught.json"
     # foreground: caught injections at their Y1 trigger
     caught = {r["id"]: r for r in st["rows"] if r["caught"]}
-    trig = {x["id"]: x for p in sorted((B / "results" / "y1_bins").glob("fg_*.json")) for x in json.loads(p.read_text())}
+    trig = {x["id"]: x for p in sorted((DS.RESULTS / "y1_bins").glob("fg_*.json")) for x in json.loads(p.read_text())}
     for iid, r in sorted(caught.items()):
         x = trig[iid]
         i = segs.index(r["segment"])
@@ -334,6 +335,9 @@ def grid(tid, l_max):
     """Constructed grid + reference lattice + assignment for one box, cached. The grid is coh2c_grid.build's (via
     coh2c_verify.grid_points), with its fitting-factor Monte Carlo kept as a per-box record."""
     path = STATE / "grids" / f"L{l_max}_tid{tid:04d}.npz"
+    if DS.FRESH and (DS.TUNING_GRIDS / path.name).exists():   # the Bridge's ruling 1: reuse, sha256-checked at load
+        path = DS.TUNING_GRIDS / path.name
+        DS.check_grid(path)
     if path.exists():
         z = dict(np.load(path, allow_pickle=False))
         if str(z.get("stop_rule", "")) == STOP_RULE:     # grids from an earlier rule are rebuilt, never reused
@@ -358,6 +362,7 @@ def grid(tid, l_max):
                ff_median=np.float64(gsum["ff_median"]), n_area_estimate=np.float64(gsum["n_area_estimate"]),
                gsum_json=json.dumps(gsum, default=float),             # the full ff table, kept for every box
                stop_rule=np.str_(STOP_RULE))
+    path = STATE / "grids" / path.name                    # a built grid is written in this set's own tree
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.stem + ".tmp.npz")
     np.savez(tmp, **{k: v for k, v in out.items() if k != "coeffs"})
@@ -396,7 +401,7 @@ def chunk(l_max, tids, kinds=KINDS):
             psd = psd_from_kernel(det, gps)                                  # == estimate_psd(x * g), bit for bit
             wcache.update(key=(det, gps), psd=psd, w=R.whiten_filter(psd))
         if need_strain and "x" not in wcache:
-            wcache["x"] = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+            wcache["x"] = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
             wcache["g"] = R.gate_window(det, gps)[0].astype(np.float32)     # as coh2c_local.prep
         return wcache.get("x"), wcache.get("g"), wcache["psd"], wcache["w"]
     for tid in tids:
@@ -492,7 +497,7 @@ def kernel(det, gps):
     import realbg_cascade as R
     from lowmem_psd import estimate_psd
     gps = int(gps)
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     x *= R.gate_window(det, gps)[0].astype(np.float32)                     # exactly prep's gating
     psd, (qa, qb) = psd_with_kernel(x)
     assert np.array_equal(psd, estimate_psd(x)), "kernel PSD differs from lowmem_psd.estimate_psd"
@@ -539,7 +544,7 @@ def twinexact():
         gps = segs[c["i"] if det == "H1" else c["iL"]]
         psd_k = psd_from_kernel(det, gps)
         mine = twin_snippet(psd_k, R.whiten_filter(psd_k), c, det)
-        x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+        x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
         x *= R.gate_window(det, gps)[0].astype(np.float32)
         psd = estimate_psd(x)
         del x
@@ -808,7 +813,7 @@ def k2select():
     out = K2_DIR / "k2_selection.json"
     if out.exists():
         return
-    with open(B / "results" / "oracle_snr.csv") as f:
+    with open(DS.RESULTS / "oracle_snr.csv") as f:
         orc = {int(r["id"]): float(r["snr_net"]) for r in csv.DictReader(f)}
     tab = L._table()
     import injections as I
@@ -830,7 +835,7 @@ def k2select():
     def gated(c):
         gps = segs[c["i"]]
         for det in ("H1", "L1"):
-            times = json.loads((B / "state" / "realbg" / f"gates_{det}_{gps}.json").read_text())
+            times = json.loads((DS.STATE / "realbg" / f"gates_{det}_{gps}.json").read_text())
             t_c = gps + c["i_c"] / FS
             if any(t_c - 384 <= t <= t_c for t in times):
                 return True
@@ -864,7 +869,7 @@ def k2gates(det, gps, inj):
     out = K2_DIR / f"gates_{det}_{inj}.json"
     if out.exists():
         return
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     s_, s0, _, _ = R._injection_template(L._table()[inj], det, gps)
     x += I.add_signal(np.zeros(N), gps, s_, s0)
     atomic_json(out, [float(t) for t in detect_loud_glitches(TimeSeries(x, delta_t=1.0 / FS, epoch=gps))])
@@ -884,7 +889,7 @@ def k2prep(det, gps, inj):
     tag = f"{det}_{inj}"
     if (K2_DIR / f"v_{tag}.npz").exists():
         return
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     s_, s0, _, _ = R._injection_template(L._table()[inj], det, gps)
     x += I.add_signal(np.zeros(N), gps, s_, s0)
     g = _gate_window(json.loads((K2_DIR / f"gates_{tag}.json").read_text()), gps).astype(np.float32)
@@ -909,7 +914,7 @@ def k2run(l_max):
     segs = segments()
     fgc = {c["inj"]: c for c in pl["candidates"] if c["kind"] == "fg"}
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), Fine(dev)
     res = []
     for inj in sel:
@@ -951,7 +956,7 @@ def n1():
     # the lightest bg box whose centre has a non-empty q range (Mc* >= 0.1741; the 15 lighter boxes wait for C19)
     c = min([c_ for c_ in bgv if L.q_range(pl["mcs"][c_["tid"]]) is not None], key=lambda c_: pl["mcs"][c_["tid"]])
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     gr = grid(c["tid"], 384)
     refs = [(r_[0], r_[1], r_[2]) for r_ in gr["ref_mcq"]]
     h0 = np.stack([np.conj(L.fd_template(mc, q, f_lo)).astype(np.complex64) for mc, q, f_lo in refs])
@@ -1059,7 +1064,7 @@ def checki(gens):
     (generator, detector), checkpointed per series."""
     import torch
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), Fine(dev)
     gps = segments()[0]
     centres = np.round(np.linspace(400, 4080, CI_SNIPS) * FS).astype(np.int64)    # C17 correction: ~122.7 s apart
@@ -1229,7 +1234,7 @@ def c19check():
     # (L_max, Mc) it verified, at G_grids' half-width. Bars fixed before running: the same final shrink, identical
     # n_grid (geometry only), both <= 1 % below 0.97, and |ff_median difference| <= 0.002 (MC noise; G_grids used
     # one rng stream across builds, so its Monte Carlo points are not reproduced exactly).
-    G = json.loads((B / "results" / "coh2c" / "G_grids.json").read_text())
+    G = json.loads((B / "results" / "coh2c" / "G_grids.json").read_text())  # tuning-only (C19 check)
     final = {}
     for r in G["rows"]:
         final[(r["l_max"], r["mc_star"])] = r                        # rows are in shrink order; the last one is chosen
@@ -1682,7 +1687,7 @@ def run(l_max, kinds="bg,fg", n_box=None, real=None):
         target = json.loads(cal.read_text())["target_plain"]
     pl = load_plan()
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), Fine(dev)
     cache = {}
 
@@ -1864,7 +1869,7 @@ def c12arb(l_max, tid, kind):
     cs = [c for c in pl["candidates"] if c["valid"] and c["tid"] == tid and c["kind"] == kind]
     assert [{k: c.get(k) for k in META} for c in cs] == meta32["candidates"], "candidate list differs from the record"
     assert kind in ("bg", "null"), f"c12arb is wired only for kinds without snippet files (bg, null), not {kind}"
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     cache = {}
 
     def series(det, gps):
@@ -1925,13 +1930,13 @@ def golden():
     Writes driver_golden_<dev>.json + .npz (the band pieces), and their sha256 in the json."""
     import torch
     dev_ = L.pick_dev()
-    ref = json.loads((B / "results" / "coh2c_verify" / f"box_H1_1249001472_noise_mc0.700_L128_{dev_}.json").read_text())
+    ref = json.loads((B / "results" / "coh2c_verify" / f"box_H1_1249001472_noise_mc0.700_L128_{dev_}.json").read_text())  # tuning-only (driver golden)
     old = json.loads((OUT / "driver_golden_cpu_27d3bf9.json").read_text())
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
+    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
     gps = segments()[0]
     i_c = [b for b in st["candidates"]["0_0"] if (L.PRE + 1) * FS < b * 102 < 4096 * FS - 65 * FS][0] * 102
     dev = dev_
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     from coh2c_verify import grid_points
     hw = 0.021510884647971934
     pts, _ = grid_points(0.70, hw, 128)

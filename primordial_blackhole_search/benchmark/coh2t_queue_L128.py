@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 B = Path(__file__).resolve().parent
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 PY = sys.executable
 DRV, RED = str(B / "coh2t_drive.py"), str(B / "coh2t_reduce.py")
 ENV = dict(os.environ, OMP_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
@@ -62,7 +63,7 @@ def run_step(name, kinds, real="-"):
 
 if __name__ == "__main__":
     run_step("main", "bg,twin,fg,null,wrong")
-    cal = B / "results" / "coh2t" / "L128" / "decoy_calibration.json"
+    cal = DS.RESULTS / "coh2t" / "L128" / "decoy_calibration.json"
     if cal.exists():                                   # write-once (C6): already fixed by an earlier run of this queue,
         log(f"calib: already fixed in {cal.name} (write-once), not re-run")  # and calib() refuses to overwrite it
     else:

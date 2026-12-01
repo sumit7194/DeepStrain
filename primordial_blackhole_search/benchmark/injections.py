@@ -21,6 +21,7 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B.parent))
 from pbh import config as C  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 SEED = 20261117
 K = 8
@@ -29,7 +30,7 @@ DC_LO, DC_HI = 5.0, 500.0  # Mpc, chirp distance. DC_HI measured, not guessed: o
 # network SNR x d_c was ~2,200 Mpc (SNR 8 at d_c = 272), so with a 300 Mpc cap a good pipeline would still find
 # injections at the edge and the volume would be truncated. At 500 Mpc the best-oriented source is below SNR ~6.
 MC_BNS = 1.4 * 2 ** -0.2
-TABLE = B / "injections.csv"
+TABLE = DS.INJ
 FIELDS = ["id", "realization", "segment", "t_geo", "mass1", "mass2", "ra", "dec", "psi", "inclination",
           "coa_phase", "chirp_distance", "distance"]
 
@@ -39,7 +40,7 @@ def chirp_mass(m1, m2):
 
 
 def table():
-    man = json.loads((B / "manifest.json").read_text())
+    man = json.loads(DS.MANIFEST.read_text())
     rng = np.random.default_rng(SEED)
     rows = []
     for r in range(K):

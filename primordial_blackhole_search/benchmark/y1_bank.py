@@ -49,6 +49,7 @@ from pbh import config as C  # noqa: E402
 from pbh.waveforms import BUFFER_SEC, sample_params  # noqa: E402
 from lowmem_psd import estimate_psd, whiten  # noqa: E402
 import injections as I  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 _so = importlib.util.spec_from_file_location("so", ROOT / "scripts" / "semicoherent_oracle.py")
 so = importlib.util.module_from_spec(_so); _so.loader.exec_module(so)
@@ -64,9 +65,9 @@ BIN = 256
 SCAN_S, VAR_S, CLUSTER_S = 2.0, 1.0, 1.0
 LOUD_SNR, MIN_REC = 10.0, 0.7    # golden G4: optimal network SNR that counts as loud; minimum stat / optimal SNR
 DEV = "mps"
-STATE = B / "state" / "y1"
-SUB = B / "submissions" / "y1"
-MAN = json.loads((B / "manifest.json").read_text())
+STATE = DS.STATE / "y1"
+SUB = DS.SUB / "y1"
+MAN = json.loads(DS.MANIFEST.read_text())
 T_REF = MAN["test"][0]
 MCS = bd.bank_mcs(SPACING)
 BASE = sample_params(np.random.default_rng(0))
@@ -184,7 +185,7 @@ def noise_segment(g):
     ck = STATE / f"ckpt_noise_{g}.npz"
     series = {}
     for d in ("H1", "L1"):
-        wc, w = prep_series(np.load(B / "data" / f"{d}_{g}.npy").astype(np.float64))
+        wc, w = prep_series(np.load(DS.DATA / f"{d}_{g}.npy").astype(np.float64))
         nv = len(wc) - WIN + 1
         series[d] = dict(Dt=torch.fft.rfft(torch.tensor(wc, device=DEV), n=NF), w=w, nv=nv)
         del wc
@@ -239,7 +240,7 @@ def build_windows(rows):
     out = [None] * len(rows)
     for g, js in by_seg.items():
         for d in ("H1", "L1"):
-            x = np.load(B / "data" / f"{d}_{g}.npy").astype(np.float64)
+            x = np.load(DS.DATA / f"{d}_{g}.npy").astype(np.float64)
             for j in js:
                 sig, s0 = I.detector_signal(rows[j], d)
                 I.add_signal(x, g, sig, s0)
@@ -454,7 +455,7 @@ def golden(inj_segments=None, step=1, tag=""):
     from pycbc.types import FrequencySeries
     res, ok = {}, True
     g = MAN["dev"][0]
-    x = np.load(B / "data" / f"H1_{g}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"H1_{g}.npy").astype(np.float64)
     wc, w = prep_series(x)
     psd = estimate_psd(x); del x
     log("golden: series prepared")
@@ -497,7 +498,7 @@ def golden(inj_segments=None, step=1, tag=""):
     opt = {}
     for gs in inj_segments:
         for d in ("H1", "L1"):
-            xs = np.load(B / "data" / f"{d}_{gs}.npy").astype(np.float64)
+            xs = np.load(DS.DATA / f"{d}_{gs}.npy").astype(np.float64)
             ps = estimate_psd(xs)
             for j, r in enumerate(rows):
                 if r["segment"] == gs:
@@ -539,7 +540,7 @@ def golden(inj_segments=None, step=1, tag=""):
     res["template_step"] = step
     res["pass"] = bool(ok)
     res["inj_segments"] = [int(x) for x in inj_segments]
-    (B / "results" / (f"y1_golden{tag}.json" if step == 1 else "y1_golden_smoke.json")).write_text(json.dumps(res, indent=1))
+    (DS.RESULTS / (f"y1_golden{tag}.json" if step == 1 else "y1_golden_smoke.json")).write_text(json.dumps(res, indent=1))
     log(f"golden: {'PASS' if ok else 'FAIL'} {json.dumps(res['G4_summary'])}")
 
 

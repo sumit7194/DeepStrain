@@ -17,7 +17,16 @@ case "$CAP" in ''|*[!0-9]*) echo "refusing BENCH_RSS_CAP_KB='$CAP' (positive int
 /usr/bin/python3 -I ../tools/launch_guard.py --rundir . --head "$LAUNCH_HASH" --log $S/launch_guard.log \
   -- .venv/bin/python -u "$@" >/dev/null || { echo "refusing $NAME: launch guard (see $S/launch_guard.log)"; exit 7; }
 export OMP_NUM_THREADS=2 VECLIB_MAXIMUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
-nohup perl -MPOSIX -e 'setsid(); exec @ARGV' nice -n 15 .venv/bin/python -u "$@" >> $S/$NAME.log 2>&1 &
+# Fresh sets (T2_SET other than tuning): the job runs under macOS sandbox-exec (deprecated by Apple, functional here) with
+# a profile from benchmark/dataset.py that denies reads and writes under the tuning trees except the allowlist (the
+# Bridge's outer, kernel-level layer; dataset.py's audit hook is the inner one).
+SBX=()
+if [ -n "${T2_SET:-}" ] && [ "$T2_SET" != tuning ]; then
+  SB=$S/t2_sandbox_$NAME.sb
+  /usr/bin/python3 -I benchmark/dataset.py profile > "$SB" || { echo "refusing $NAME: no sandbox profile for T2_SET=$T2_SET"; exit 7; }
+  SBX=(sandbox-exec -f "$SB")
+fi
+nohup perl -MPOSIX -e 'setsid(); exec @ARGV' nice -n 15 "${SBX[@]}" .venv/bin/python -u "$@" >> $S/$NAME.log 2>&1 &
 PID=$!; echo $PID > $S/$NAME.pid
 # guard: PAUSE + ALERT under box pressure, auto-RESUME; RSS above the cap is INFORM only. Never kills (fleet rule
 # 2026-11-25: no hard cap may end a job). See benchmark/job_guard.sh.

@@ -102,7 +102,7 @@ def check(path):
                peak_rss_mb_after_load=p0, peak_rss_mb_lowmem=p1, peak_rss_mb_with_reference=peak())
     res["pass"] = res["n_psd_bins"] == res["ref_bins"] and res["psd_max_rel_diff_in_band"] < 1e-9 \
         and res["whitened_max_abs_diff"] < 1e-9 * res["whitened_rms"]
-    (B / "results" / "lowmem_psd_check.json").write_text(json.dumps(res, indent=1))
+    (B / "results" / "lowmem_psd_check.json").write_text(json.dumps(res, indent=1))  # tuning-only (PSD check)
     print(json.dumps(res, indent=1)); print("LOWMEM", "PASS" if res["pass"] else "FAIL")
 
 

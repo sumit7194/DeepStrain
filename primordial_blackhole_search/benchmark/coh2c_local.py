@@ -30,6 +30,7 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B)); sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B.parent.parent / "tools"))
 from pbh import config as C  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 FS = C.SAMPLE_RATE
 NS = 2 ** 21                       # the frozen design's snippet length (512 s)
@@ -38,7 +39,7 @@ G_SUN = 4.925490947641267e-06      # G M_sun / c^3 in seconds (same constant as 
 F0 = 100.0                         # frequency scale for the phase basis (keeps coefficients moderate)
 NK = 10                            # 8 powers u^((k-5)/3), k = 0..7, plus ln(u) and ln(u) u^(1/3)
 PRE = 448                          # seconds of snippet before the candidate (template <= 384 s must fit)
-OUT = B / "results" / "coh2c"
+OUT = DS.RESULTS / "coh2c"
 
 
 def peak_mb():
@@ -312,7 +313,7 @@ def assign(c, refs):
 
 
 # ------------------------------------------------------------------ real tuning strain, double-whitened
-STATE = B / "state" / "coh2c"
+STATE = DS.STATE / "coh2c"
 
 
 def _table():
@@ -336,7 +337,7 @@ def prep(det, gps, inj_ids=()):
     from lowmem_psd import estimate_psd
     STATE.mkdir(parents=True, exist_ok=True)
     tag = ww_tag(det, gps, inj_ids)
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     g = R.gate_window(det, gps)[0].astype(np.float32)
     x *= g
     w = R.whiten_filter(estimate_psd(x))
@@ -393,13 +394,13 @@ def e2():
     import y1_bank as Y1
     dev = pick_dev()
     sign = json.loads((OUT / "E1_phase_model.json").read_text())["sign"]
-    half_width = json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"]
-    segs = json.loads((B / "manifest.json").read_text())["test"]
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
+    half_width = json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"]  # tuning-only (coh2c experiments E2/E3/P1)
+    segs = json.loads((B / "manifest.json").read_text())["test"]  # tuning-only (coh2c experiments E2/E3/P1)
+    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())  # tuning-only (coh2c experiments E2/E3/P1)
     rng = np.random.default_rng(20261126)
     engines = {c: Engine(dev, *c) for c in E2_CONFIGS}
     g0 = segs[0]
-    bins = np.load(B / "results" / "y1_bins" / f"noise_{g0}.npz")
+    bins = np.load(B / "results" / "y1_bins" / f"noise_{g0}.npz")  # tuning-only (coh2c experiments E2/E3/P1)
     cand = [b for b in st["candidates"]["0_0"] if (PRE + 1) * FS < b * 102 < C.SEGMENT_LEN * FS - 65 * FS][0] * 102
     mc_y1 = float(Y1.MCS[bins["H1_tid"][min(cand // Y1.BIN, len(bins["H1_tid"]) - 1)]])
     plan = [("noise, Y1 box", g0, (), None, mc_y1), ("noise, forced box", g0, (), None, 0.18),
@@ -558,9 +559,9 @@ def e3():
     import y1_bank as Y1
     dev = pick_dev()
     sign = json.loads((OUT / "E1_phase_model.json").read_text())["sign"]
-    half_width = json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"]
-    segs = json.loads((B / "manifest.json").read_text())["test"]
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
+    half_width = json.loads((B / "results" / "coh2" / "T1_mc_bias.json").read_text())["all"]["p99"]  # tuning-only (coh2c experiments E2/E3/P1)
+    segs = json.loads((B / "manifest.json").read_text())["test"]  # tuning-only (coh2c experiments E2/E3/P1)
+    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())  # tuning-only (coh2c experiments E2/E3/P1)
     rng = np.random.default_rng(20261127)
     eng = Engine(dev, 4.0, 1)
     f_fine = np.arange(NS // 2 + 1) * (FS / NS)
@@ -568,7 +569,7 @@ def e3():
     basis_fine = torch.tensor(basis(f_fine[kb]).astype(np.float32), device=dev)
     k_idx = torch.tensor(kb, device=dev, dtype=torch.int64)
     g0 = segs[0]
-    bins = np.load(B / "results" / "y1_bins" / f"noise_{g0}.npz")
+    bins = np.load(B / "results" / "y1_bins" / f"noise_{g0}.npz")  # tuning-only (coh2c experiments E2/E3/P1)
     cand = [b for b in st["candidates"]["0_0"] if (PRE + 1) * FS < b * 102 < C.SEGMENT_LEN * FS - 65 * FS][0] * 102
     mc_y1 = float(Y1.MCS[bins["H1_tid"][min(cand // Y1.BIN, len(bins["H1_tid"]) - 1)]])
     plan = [("noise, Y1 box", g0, (), None, mc_y1, 384), ("signal", g0, (676,), 676, None, 384),
@@ -762,7 +763,7 @@ def timeall():
     MEM_BAR_MB. Headline speed-up is quoted against the STORED 3.36 ms (batch 64); the fresh baselines at small batch
     are secondary and probably slower per template than batch 64 would be (so ratios against them flatter us)."""
     import subprocess
-    stored = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())["per_template_s"]
+    stored = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())["per_template_s"]  # tuning-only (coh2c experiments E2/E3/P1)
     res = dict(prediction="P1", stored_baseline_s=stored, stored_baseline_batch=64, mem_bar_mb=MEM_BAR_MB, runs=[],
                skipped=[])
 
@@ -846,7 +847,7 @@ def cost():
     chirp masses (as coh2_cost.py), and the times measured in P1_timing.json. Golden check first: with 3.36 ms per
     template and no overheads this code must reproduce the stored 584 / 694 / 703 h."""
     import coh2_cost as CC
-    tc = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())
+    tc = json.loads((B / "results" / "coh2" / "T_cost.json").read_text())  # tuning-only (coh2c experiments E2/E3/P1)
     tm = json.loads((OUT / "P1_timing.json").read_text())
     ov = tm["overheads"]
     half_width = tc["bias"]["all"]["p99"]

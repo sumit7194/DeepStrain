@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 
 import coh2t_drive as D
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 L, B, FS = D.L, D.B, D.FS
 L_MAX = 128
@@ -110,7 +111,7 @@ def prep(det, gps, key):
         return
     c = cand_for(key)
     t0 = time.time()
-    x0 = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x0 = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     xs = x0 + raw_extra(c, det, gps, x0)
     del x0
     own = [float(t) for t in detect_loud_glitches(TimeSeries(xs, delta_t=1.0 / FS, epoch=gps))]
@@ -147,7 +148,7 @@ def run(kinds, limit=None):
 def _run(todo):
     segs = D.segments()
     dev = L.pick_dev()
-    sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
+    sign = json.loads(DS.E1.read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), D.Fine(dev)
     OUT.mkdir(parents=True, exist_ok=True)
     D.log(f"full path L{L_MAX}: {len(todo)} candidates on {dev} -> {OUT}")

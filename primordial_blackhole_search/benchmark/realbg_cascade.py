@@ -30,6 +30,7 @@ B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B))
 from pbh import config as C  # noqa: E402
 from lowmem_psd import estimate_psd  # noqa: E402
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 FS = C.SAMPLE_RATE
 N = C.SEGMENT_LEN * FS                      # 2^24
@@ -44,9 +45,9 @@ N_EFF = (1e4, 1e6, 1e8)
 TARGETS = {"1/day": 365.25, "1/week": 52.18}
 Y1_ALONE = {"1/day": 57.47, "1/week": 51.68}
 PROBE_SEG = 1249001472
-STATE = B / "state" / "realbg"
+STATE = DS.STATE / "realbg"
 EDGES = np.concatenate([np.arange(0.0, 200.0, 0.05), np.geomspace(200.0, 1e9, 3000)])
-MAN = json.loads((B / "manifest.json").read_text())
+MAN = json.loads(DS.MANIFEST.read_text())
 SEGS = MAN["test"]
 
 
@@ -113,7 +114,7 @@ def detect_gates(det, gps):
     out = STATE / f"gates_{det}_{gps}.json"
     if out.exists():
         return
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     times = detect_loud_glitches(TimeSeries(x, delta_t=1.0 / FS, epoch=gps))
     STATE.mkdir(parents=True, exist_ok=True)
     atomic_json(out, [float(t) for t in times])
@@ -143,7 +144,7 @@ def whiten_filter(psd):
 def series_spectrum(det, gps, mode, seed):
     import torch
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
-    x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+    x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
     if mode in ("gated", "twin"):
         g, _ = gate_window(det, gps)
         x *= g
@@ -199,7 +200,7 @@ def process_series(det, gps, mode, templates):
 # ------------------------------------------------------------------ stage 1: Y1 candidates and caught injections
 def caught():
     import evaluate as E
-    sub = B / "submissions" / "y1"
+    sub = DS.SUB / "y1"
     bg, T, _ = E.background(sub)
     n1 = int(np.floor(STAGE1_PER_DAY * T / 86400))
     thr1 = float(bg[n1])
@@ -256,7 +257,7 @@ def fg_segment(gps):
     res = {r["id"]: {} for r in rows}
     bH = {r["id"]: None for r in rows}
     for det in ("H1", "L1"):
-        x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+        x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
         g, _ = gate_window(det, gps)
         for name, gw in (("gated", g), ("ungated", None)):
             xx = x * gw if gw is not None else x
@@ -312,7 +313,7 @@ def g3(only_i=None, only_det=None, detect_only=False):
                 if det == "H1":                                  # L1 pass needs only the H1 merger bin
                     bH = _injection_template(row, "H1", gps)[3] // BIN
                 continue
-            x = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
+            x = np.load(DS.DATA / f"{det}_{gps}.npy").astype(np.float64)
             s, s0, h, merger = _injection_template(row, det, gps)
             if det == "H1":
                 bH = merger // BIN
@@ -526,7 +527,7 @@ def combine():
         res[label]["gates"] = dict(G1=res["G1_pass"], G2=bool(g2), G3=res["G3_pass"], G4=bool(g4))
         res[label]["verdict"] = ("NO VERDICT (gate failed)" if not gates_ok else
                                  "SURVIVES" if surv else "SHRINKS" if shr else "DIES")
-    (B / "results" / "realbg_cascade.json").write_text(json.dumps(res, indent=1))
+    (DS.RESULTS / "realbg_cascade.json").write_text(json.dumps(res, indent=1))
     log(f"VERDICT all={res['all_segments']['verdict']} | without probe seg={res['without_probe_segment']['verdict']}")
 
 

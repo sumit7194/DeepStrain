@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set guard)
 
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B)); sys.path.insert(0, str(B.parent)); sys.path.insert(0, str(B.parent.parent / "tools"))
@@ -44,7 +45,7 @@ VALID_S = 4088.0 - 392.0
 SEG_S = 4096.0
 N_SLIDES = 24
 N_BOOT = 2000
-OUT = B / "results" / "coh2t"
+OUT = DS.RESULTS / "coh2t"
 
 
 def log(msg):
@@ -87,12 +88,12 @@ def reduce(l_max):
     from pycbc.psd.variation import find_trigger_value
     from pycbc.types import TimeSeries
     l_max = int(l_max)
-    segs = json.loads((B / "manifest.json").read_text())["test"]
+    segs = DS.segments()
     vcache = {}
 
     def vser(det, gps):
         if (det, gps) not in vcache:
-            z = np.load(B / "state" / "coh2t" / "v" / f"v_{det}_{gps}.npz")
+            z = np.load(DS.STATE / "coh2t" / "v" / f"v_{det}_{gps}.npz")
             vcache[(det, gps)] = TimeSeries(z["values"], delta_t=float(z["delta_t"]), epoch=float(z["start"]))
         return vcache[(det, gps)]
 
@@ -151,7 +152,7 @@ def y1_background(segs):
     import evaluate as E
     out = []
     for k in range(N_SLIDES):
-        tr = E.read_triggers(B / "submissions" / "y1" / f"bg_k{k}.csv")
+        tr = E.read_triggers(DS.SUB / "y1" / f"bg_k{k}.csv")
         for t, s_ in tr[:, :2]:
             i = next(j for j, g in enumerate(segs) if g <= t < g + SEG_S)
             out.append((k, i, s_))
@@ -296,8 +297,8 @@ def k2eval(l_max, pi=2, p=16):
     if not f.exists():
         return None
     z = np.load(f)
-    segs = json.loads((B / "manifest.json").read_text())["test"]
-    pl = json.loads((B / "state" / "coh2t" / "plan.json").read_text())
+    segs = json.loads((B / "manifest.json").read_text())["test"]  # tuning-only (K2 eval)
+    pl = json.loads((B / "state" / "coh2t" / "plan.json").read_text())  # tuning-only (K2 eval)
     fgc = {c["inj"]: c for c in pl["candidates"] if c["kind"] == "fg"}
 
     def vser(path):
@@ -309,7 +310,7 @@ def k2eval(l_max, pi=2, p=16):
         c = fgc[int(inj)]
         out = {}
         for side in ("short", "real"):
-            vs = {det: vser(B / "state" / "coh2t" / ("v" if side == "short" else "k2") /
+            vs = {det: vser(B / "state" / "coh2t" / ("v" if side == "short" else "k2") /  # tuning-only (K2 eval)
                             (f"v_{det}_{segs[c['i']]}.npz" if side == "short" else f"v_{det}_{int(inj)}.npz"))
                   for det in ("H1", "L1")}
             g = segs[c["i"]]
@@ -340,11 +341,11 @@ def k2eval(l_max, pi=2, p=16):
 
 def evaluate(*l_maxes):
     import csv
-    segs = json.loads((B / "manifest.json").read_text())["test"]
-    st = json.loads((B / "state" / "realbg" / "caught.json").read_text())
-    with open(B / "results" / "oracle_snr.csv") as f:
+    segs = DS.segments()
+    st = json.loads((DS.STATE / "realbg" / "caught.json").read_text())
+    with open(DS.RESULTS / "oracle_snr.csv") as f:
         oracle = {int(r["id"]): float(r["snr_net"]) for r in csv.DictReader(f)}
-    with open(B / "injections.csv") as f:
+    with open(DS.INJ) as f:
         q = {int(r["id"]): min(float(r["mass1"]), float(r["mass2"])) / max(float(r["mass1"]), float(r["mass2"]))
              for r in csv.DictReader(f)}
     ctx = dict(segs=segs, rows=st["rows"], y1bg=y1_background(segs), oracle=oracle, q=q)
