@@ -1026,3 +1026,40 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
 - **Relaunch through `tools/guarded_launch.sh`** (the fleet launch rule, 69be791), naming the commit that carries
   this entry and the edited `benchmark/k1mt_full.sh`. The K1 code itself (`coh2t_k1mt.py` and what it imports)
   is unchanged from 4d29040.
+
+### 2026-12-01 — T2 §3.2 K1 full run (F4, v by assignment): GATE PASSED at p16
+
+- **Run:** launched 2026-11-30 06:21:27 IST through `tools/guarded_launch.sh` (guard OK at 5299fd8). r = 10–21 ran
+  back to back, each ending "all boxes done". n_MC = 100,008 (12 × 8,334); n_twin = 35,482.
+- **Cost:** running time 1.780–2.236 h per realisation (pilot 1.976 h), about 24 h in all. Peak group footprint
+  3,685–3,977 MiB, under the 4,710 MiB line. The driver's value-gate pauses (time, footprint, stop date) never
+  fired. job_guard paused r = 14 once for swap growth, 14:55–15:05 on 30 Nov, and resumed it itself; wall 2.406 h
+  against 2.236 h running. Gate 06:30–06:39 on 1 Dec, peak 709 MB.
+- **Result** (`benchmark/results/coh2t/t2/k1mt_gate.json`, write-once):
+
+  | config | clause 1 (bar ±15 %) | depth at 20 events (bar [0.5, 2]) |
+  |---|---|---|
+  | **p16 primary (the gate)** | **1.050 PASS** | **1.127 PASS** |
+  | p16 χ² only (reported) | 1.095 | 1.268 |
+  | p8 primary (reported) | 1.159 | 1.268 |
+  | p8 χ² only (reported) | 1.091 | 1.409 |
+  | p4 primary (reported) | 1.155 | 1.409 |
+  | p4 χ² only (reported) | 1.139 | 1.550 |
+
+  p4 and p8 are reported only (p16 was fixed in §3.3). Allen off-grid is as committed, read from the stored step-T
+  outputs.
+- **Graded against the sealed predictions.** F4 (p16): clause 1 ≈ 1.10, sd 0.06, 80 % [1.03, 1.18]. Erratum 3:
+  ≈ 1.11, 80 % [1.03, 1.19]. Measured: **1.050, inside both intervals, about 0.8 sd below the point.** The
+  premortem's named downward pull (C11's H1 true-lag deficit, z −2.08) is consistent with that, but it is not
+  established by it.
+- **One thing to note:** at p16 the primary statistic (1.050) sits BELOW χ² only (1.095). Under step T's
+  random-time design it sat above (1.147 vs 1.106). So v by assignment did what F4 was meant to do: it removed
+  the v-driven excess. The χ²-only figure stays reported as the generator-bias reading, still 9.5 % at p16.
+- **Status of this gate (the registration, erratum 2):** a binding implementation pre-check on the tuning set, not
+  validation evidence. The validation claim rests on the fresh O3b K1 (§6 step 6c).
+- **The gate's env stamp says git dirty = true.** At the run, the only modified tracked files were docs outside the
+  code dirs (CLAUDE.md, JOURNAL.md, reports/stepT_clarifications.md, reports/stepT_status.md). The code dirs were
+  clean, as the guard checked at launch and as re-checked after the gate.
+- **Next, in the registration's order:** amendment A1 (F2 on both paths; approved, on branch t2-f2-both-paths) is
+  merged at or before step 4. Its code and measured cost come first, then the V4 parity check. The step-4 commit
+  then locks p16 and names all new T2 code by hash. The fresh stage goes to Sumit via the Bridge.

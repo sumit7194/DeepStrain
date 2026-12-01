@@ -1,0 +1,114 @@
+{
+ "n_mc": 100008,
+ "n_by_realisation": {
+  "10": 8334,
+  "11": 8334,
+  "12": 8334,
+  "13": 8334,
+  "14": 8334,
+  "15": 8334,
+  "16": 8334,
+  "17": 8334,
+  "18": 8334,
+  "19": 8334,
+  "20": 8334,
+  "21": 8334
+ },
+ "n_twin": 35482,
+ "configs": {
+  "p4_primary": {
+   "clause1_ratio": 1.1549076073914086,
+   "clause1_pass": false,
+   "depth20_ratio": 1.409277943746125,
+   "depth_pass": true
+  },
+  "p4_chi2only": {
+   "clause1_ratio": 1.1389088872890167,
+   "clause1_pass": true,
+   "depth20_ratio": 1.5502057381207373,
+   "depth_pass": true
+  },
+  "p8_primary": {
+   "clause1_ratio": 1.1589072874170065,
+   "clause1_pass": false,
+   "depth20_ratio": 1.2683501493715121,
+   "depth_pass": true
+  },
+  "p8_chi2only": {
+   "clause1_ratio": 1.0909127269818415,
+   "clause1_pass": true,
+   "depth20_ratio": 1.409277943746125,
+   "depth_pass": true
+  },
+  "p16_primary": {
+   "clause1_ratio": 1.0499160067194624,
+   "clause1_pass": true,
+   "depth20_ratio": 1.1274223549968998,
+   "depth_pass": true
+  },
+  "p16_chi2only": {
+   "clause1_ratio": 1.0949124070074394,
+   "clause1_pass": true,
+   "depth20_ratio": 1.2683501493715121,
+   "depth_pass": true
+  }
+ },
+ "gate_p16": {
+  "passed": true,
+  "clause1_ratio": 1.0499160067194624,
+  "clause1_pass": true,
+  "depth20_ratio": 1.1274223549968998,
+  "depth_pass": true,
+  "note": "T2 \u00a73.2 binding implementation pre-check (primary, v by assignment); chi2only reported, non-gating; Allen off-grid reported from the stored step-T outputs"
+ },
+ "model": "Claude Opus 5.5",
+ "env": {
+  "python": "3.12.13",
+  "executable": "/Users/sumit/Github/BlackHole/primordial_blackhole_search/.venv/bin/python",
+  "implementation": "CPython",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 10,
+  "packages": {
+   "numpy": "2.4.6",
+   "scipy": "1.17.1",
+   "torch": "2.12.0",
+   "pycbc": "2.10.0",
+   "gwpy": "4.0.1",
+   "lal": "7.7.1",
+   "sbi": null,
+   "qnm": null,
+   "mpmath": "1.3.0",
+   "ringdown": null,
+   "jax": null
+  },
+  "blas_lapack": {
+   "numpy": {
+    "blas": "accelerate",
+    "lapack": "accelerate"
+   },
+   "scipy": {
+    "blas": "Accelerate",
+    "lapack": "Accelerate"
+   }
+  },
+  "torch": {
+   "threads": 2,
+   "interop_threads": 10,
+   "mps": true,
+   "cuda": false,
+   "default_dtype": "torch.float32"
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": "2",
+   "MKL_NUM_THREADS": "2",
+   "OPENBLAS_NUM_THREADS": "2",
+   "VECLIB_MAXIMUM_THREADS": "2",
+   "PYTORCH_ENABLE_MPS_FALLBACK": null
+  },
+  "git": {
+   "commit": "5299fd8a07bb2985adc3e911733506172e337301",
+   "dirty": true
+  }
+ }
+}
