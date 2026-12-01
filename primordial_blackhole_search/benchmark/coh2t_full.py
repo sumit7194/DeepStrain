@@ -38,6 +38,7 @@ KINDS = ("fg", "wrong", "dec_sg", "dec_train", "dec_drift")
 SWEEP_A = (0.3, 0.6, 1.2, 2.4, 4.8)
 N_SWEEP = 50
 DECOYS = ("dec_sg", "dec_train", "dec_drift")
+CHUNK_N = 25                     # candidates per engine process (the pilot's engine footprint creeps ~25 MB per box)
 SELF_TOL_S = 0.5                 # PyCBC gate: window 0.25 s + taper 0.25 s (as realbg_cascade.gate_window)
 WORK = D.STATE / "full"
 OUT = Path(os.environ.get("COH2T_FULL_OUT", str(D.OUT / "t2" / "full")))
@@ -131,7 +132,16 @@ def run(kinds, limit=None):
     kinds = tuple(kinds.split(","))
     assert all(k in KINDS + ("sweep",) for k in kinds), f"unknown kind in {kinds}"
     assert not D.c12_stop_file(L_MAX).exists(), "C12_STOP exists: no run until it is ruled on"
-    _run(sorted(todo_list(kinds, limit), key=lambda kc: (kc[1]["tid"], kc[0])))
+    todo = sorted(todo_list(kinds, limit), key=lambda kc: (kc[1]["tid"], kc[0]))
+    WORK.mkdir(parents=True, exist_ok=True)
+    while True:            # engine recycled every CHUNK_N candidates and after any C12 float64 arbitration
+        left = [k for k, _ in todo if not (OUT / f"{k}.npz").exists()]
+        if not left:
+            break
+        D.atomic_json(WORK / "chunk_keys.json", left[:CHUNK_N])
+        subprocess.run([sys.executable, "-u", __file__, "run_keys", str(WORK / "chunk_keys.json")], check=True)
+        assert len([k for k, _ in todo if not (OUT / f"{k}.npz").exists()]) < len(left), "engine chunk made no progress"
+    D.log(f"full path: all {len(todo)} candidates done -> {OUT}")
 
 
 def _run(todo):
@@ -168,7 +178,8 @@ def _run(todo):
         t1 = time.time()
         res = D.score_kind(box, fine, ser, [cf], "full", None, L_MAX)
         meta, arrs = D.box_record(box, c["tid"], L_MAX, "full", [cf], res, t1)
-        if meta.get("closure_max", 0.0) > D.CLOSURE_MAX:
+        arbitrated = meta.get("closure_max", 0.0) > D.CLOSURE_MAX
+        if arbitrated:
             meta, arrs = D.c12_float64(c["tid"], L_MAX, f"full_{key}", [cf], sign, refs, ser, None,
                                        meta, arrs)
         assert meta.get("closure_max", 0.0) <= D.CLOSURE_MAX, \
@@ -190,6 +201,9 @@ def _run(todo):
               f"self-gates H1 {len(done['H1']['self_gates'])} L1 {len(done['L1']['self_gates'])} | "
               f"({j + 1}/{len(todo)}) {(time.time() - t_start) / 3600:.3f} h | footprint now {L.footprint_now_mb()} MB, "
               f"peak {L.peak_footprint_mb()} MB")
+        if arbitrated:                                     # the float64 CPU engine's memory is only returned at exit
+            D.log("full: engine process ends after a C12 float64 arbitration (recycled by the parent)")
+            return
 
 
 def score_one(z, meta, vser):
@@ -329,6 +343,8 @@ if __name__ == "__main__":
         prep(a[2], a[3], a[4])
     elif a[1] == "run":
         run(a[2], a[3] if len(a) > 3 else None)
+    elif a[1] == "run_keys":
+        _run([(k, cand_for(k)) for k in json.loads(Path(a[2]).read_text())])
     elif a[1] == "reduce":
         reduce()
     elif a[1] == "evaluate":
