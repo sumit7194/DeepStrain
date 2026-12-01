@@ -23,7 +23,7 @@
 | Disk refusal, 5 plants | 5/5 (exit 8 without a numeric need or below need × 1.2; a small need starts) | `tools/t2_disk_test.out` |
 | Guard suite (reworked test 2) | ALL GREEN | `benchmark/guards_test.out` |
 | A4 count check, both ways | 6/6 | `tools/t2_n1_test.out` |
-| Tuning regression: `evaluate 128` | identical to the committed evaluate.json except the env stamp (twice; the third run, at f88c0df, is pending) | `results/coh2t/t2/regress_tuning_evaluate.json` |
+| Tuning regression: `evaluate 128` | identical to the committed evaluate.json except the env stamp (three times; the last at f88c0df) | `results/coh2t/t2/regress_tuning_evaluate.json` |
 | Tuning plan.json / injections.csv regenerated | byte-identical, after each refactor and after A4 | session record |
 | Grid reuse | 2,927-file sha256 manifest; 20-tid rebuild arrays- AND bytes-identical | `t2_grid_manifest.json`, `grid_rebuild.json` |
 | V4 parity (tuning gate) | PASSED, worst relative 0.0 | `results/coh2t/t2/v4parity/v4parity.json` |
@@ -43,6 +43,18 @@
    them. Step T had worked around this with a one-off script, and the T2 runbook inherited the gap; it would have
    aborted 6(d). Fixed in f88c0df: rebuild when the series is missing, sha256-checked. A dedicated test and its plant
    are added.
+
+5. **N1 found no bg box with a q range (stub shape).**
+   - My first Y1 cap took the bank's first 6 templates, all below the population's lowest chirp mass. Every box was
+     then a C19 below-population box.
+   - Fix (8f7513e): 6 templates evenly spaced over the bank. This needs a bank of ≥ 6 templates (step len // 6);
+     the real bank has 3,235.
+   - **Checked, not expected:** on the tuning set, 35,147 of 35,482 valid bg candidates (2,891 distinct boxes, all
+     24 segments) have a q range. For N1 to lack one on O3b, every valid stage-1 candidate would have to sit in the
+     lowest ~15 boxes of a 3,235-template bank.
+   - **If it ever happened, N1 fails closed:** `coh2t_drive.n1` takes `min()` over that list, which raises
+     `ValueError: min() iterable argument is empty`. It never passes or skips. The message is generic, not
+     N1-specific.
 
 ## Limits of the stub, and what covers each at full size (the Bridge's item)
 
