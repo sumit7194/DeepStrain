@@ -160,6 +160,15 @@ number on any path under T2). F2 runs on BOTH paths.**
       conservative rule biting. **The reading stays FAIL either way; no rescue.**
 - **The bar.** Each family passes at ≤ 2 % on EACH path, under the primary statistic (χ² + v). Family (iii) is also
   reported without v on both paths. That figure is not a gate.
+- **The (iii)-without-v line on the full path is the FIRST test of v on drifts** (the Bridge's ruling, 2026-12-01).
+  On the shortcut every decoy's v comes from the uninjected noise, so v never saw the drift. Step T's 0.0 / 0.0 tested
+  nothing about v.
+  - **Expected direction, stated before any data:** on the full path, v is computed from the drifted strain, so
+    the pass fraction WITHOUT v is ≥ the pass fraction WITH v.
+  - **Most likely outcome:** both are 0, as on the shortcut. The drift stays below threshold either way, and the
+    line is then uninformative about v. It will be reported as uninformative, not as v working.
+  - A strict excess without v is what would show v rejecting drifts. A pass fraction with v that EXCEEDS the one
+    without v contradicts the expected direction and is reported as such.
 - **How a disagreement between the paths is read, fixed now:**
   - F2 passes only if all three families pass on both paths.
   - Shortcut passes, full path fails: **F2 FAILS (T2 NOT PASSED).** The target is read on the full path, so the full
