@@ -1064,3 +1064,32 @@ about ±1.7–1.9 on 30, ≈ ±6 %), and nothing stronger.
 - **Next, in the registration's order:** amendment A1 (F2 on both paths; approved, on branch t2-f2-both-paths) is
   merged at or before step 4. Its code and measured cost come first, then the V4 parity check. The step-4 commit
   then locks p16 and names all new T2 code by hash. The fresh stage goes to Sumit via the Bridge.
+
+### 2026-12-01 — T2 full-path module, cost pilots, A1.2, V4 parity PASSED
+
+- **Code:** `benchmark/coh2t_full.py` (8525771, then 75a602b / 340baaa / 7dd8844). It implements the full path for
+  fg, wrong (F1), the three F2 families and the A1.2 drift-plant sweep, as coh2t_k2diag.py V4 op for op. It adds:
+  the F2 full-path evaluator, the V4 parity check, engine recycling every 25 candidates and after any C12 float64
+  arbitration, and the per-box MPS cache release. `run.sh` now refuses unless LAUNCH_HASH passes the launch guard;
+  `guarded_launch.sh` exports it, so every step re-checks. Refusal was tested: unset hash and wrong hash both give
+  exit 7, with nothing started.
+- **Cost pilots** (tuning set; outputs deleted unread; no F2 score read on either path):
+  - pilot 1 (12 candidates): 16.2 s each; group peak 5.58 GB. Its log's self-gate counts led to A1.2 (see the
+    registration).
+  - pilots 2 and 3 (20 and 45): the engine's footprint crept about 25 MB per box (1,639 → 2,635 MB over 40). A C12
+    float64 arbitration (box 3112, full_dec_train_75670: closure 2.93e-3 in float32, 1.49e-5 in float64, cleared)
+    then jumped it to 4,277 MB, and it stayed there.
+  - pilot 4 (45, with recycling): engine peak 3,838 MB, which is the arbitration candidate before its recycle;
+    otherwise ≤ 2,446 MB. Group peak 6.15 GB (engine + pycbc child + parent). 15.2 s per candidate.
+  - Projected: 600 decoys ≈ 2.5 h; sweep 250 ≈ 1.1 h; fg + wrong 436 ≈ 1.8 h.
+  - The pilots' C12 records under `results/coh2t/L128_c12/` were deleted; no C12_STOP was written.
+- **V4 parity (gate, one attempt): PASSED, worst relative difference 0.0 at every p.** The check was against
+  coh2t_k2diag._score(V4) on the committed inj_755.npz (6470eeb). ρ̂_net 46.96 / 49.99 / 56.38, χ²_r(H1)
+  1.173 / 1.331 / 1.222, χ²_r(L1) 3.647 / 2.618 / 1.651 (p4 / p8 / p16). The v series were freshly computed and are
+  byte-identical to K2diag's. Bitwise agreement is expected, because the module is the same operations in the same
+  order on the same device.
+  - **Scope:** it validates the port and the orchestration for fg, where H1 and L1 share a segment. It does not
+    exercise the decoy-only paths: the shortcut scale, and per-detector segments for time-slid pairs. Those are
+    checked by the shortcut-scale asserts and by construction, not by this gate.
+  - Artifact: `results/coh2t/t2/v4parity/v4parity.json`. Its working inputs (v series and done files) are kept in
+    `state/coh2t/full/`.
