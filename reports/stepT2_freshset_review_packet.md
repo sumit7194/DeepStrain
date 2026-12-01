@@ -78,7 +78,10 @@
    - `t2_verdict.gates` checks that the F2 full-path evaluator used the same cascade threshold as the gates. In the
      stub, the capped background is too short for 1/day, so both thresholds are −inf. |−inf − (−inf)| is nan, and
      the assert failed although the values were equal.
-   - Now `==`: the same computation on the same background must give the same value. On O3b the thresholds are
+   - Now `==`, and since e2068a0 both sides call `coh2t_reduce.cascade_threshold`. Named honestly: it is an
+     **input-identity check** (the full path saw the SAME background as the gates, plus an exact JSON round trip),
+     **not an independent recomputation** of the arithmetic. The old and new expressions were shown bit-equal on the
+     tuning set's saved bg at p4/p8/p16, and equal to evaluate.json's thr_cascade. On O3b the thresholds are
      finite, so this could only have bitten if the fresh background were too short, and then the gates would be
      meaningless anyway. Recorded so the check reads as intended.
    - Before this, attempt 7 PASSED the whole fg stage: the full-path decoys and drift sweep (12 min), reduce, the full
