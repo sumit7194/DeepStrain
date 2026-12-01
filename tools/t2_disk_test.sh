@@ -12,5 +12,8 @@ for n in a b c; do [ -f benchmark/state/t2disk_$n.pid ] && { echo "FAIL t2disk_$
 DISK_NEED_GB=0.01 benchmark/run.sh t2disk_d benchmark/dataset.py where >/dev/null; t "need 0.01 GB starts" 0 $?
 sleep 3; grep -q '"set": "fresh_stub"' benchmark/state/t2disk_d.log && t "the started job ran in the stub set" 0 0 || t "the started job ran in the stub set" 0 1
 rm -f benchmark/state/t2disk_*.pid benchmark/state/t2disk_*.log benchmark/state/t2_sandbox_t2disk_*.sb
+# the started job leaves an EMPTY fresh_stub/state/ behind (found 2026-12-02: it made the next stub tests refuse);
+# rmdir removes only empty directories, so a real stub tree is never touched
+rmdir benchmark/fresh_stub/state benchmark/fresh_stub 2>/dev/null
 echo "$PASS passed, $FAIL failed (of $((PASS + FAIL)))"
 [ $FAIL -eq 0 ]
