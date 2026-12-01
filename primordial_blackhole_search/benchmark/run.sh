@@ -28,6 +28,11 @@ if [ -n "${T2_SET:-}" ] && [ "$T2_SET" != tuning ]; then
   FREE_GB=$(df -k "$PWD" | awk 'NR==2{printf "%.2f", $4 * 1024 / 1e9}')
   awk -v f="$FREE_GB" -v n="$DISK_NEED_GB" 'BEGIN{exit !(f >= n * 1.2)}' || \
     { echo "refusing $NAME: free disk ${FREE_GB} GB < DISK_NEED_GB ${DISK_NEED_GB} x 1.2"; exit 8; }
+  # the test stub only (the Bridge, 2026-12-01): also refuse if the stage would leave < 6 GB free on the shared disk
+  if [ "$T2_SET" = fresh_stub ]; then
+    awk -v f="$FREE_GB" -v n="$DISK_NEED_GB" 'BEGIN{exit !(f - n >= 6)}' || \
+      { echo "refusing $NAME: stub stage would leave < 6 GB free (free ${FREE_GB}, need ${DISK_NEED_GB})"; exit 8; }
+  fi
   SB=$S/t2_sandbox_$NAME.sb
   /usr/bin/python3 -I benchmark/dataset.py profile > "$SB" || { echo "refusing $NAME: no sandbox profile for T2_SET=$T2_SET"; exit 7; }
   SBX=(sandbox-exec -f "$SB")

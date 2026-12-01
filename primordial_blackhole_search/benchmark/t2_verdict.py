@@ -128,8 +128,9 @@ def verdict():
     assert not VERDICT.exists(), f"{VERDICT.name} exists: write-once"
     rel = str(GATES.relative_to(DS.B.parent.parent))
     git = lambda *a: subprocess.run(["git", "-C", str(DS.B.parent.parent), *a], capture_output=True, text=True)
-    assert git("ls-files", "--error-unmatch", rel).returncode == 0, "t2_gates.json is not committed (§6 step 7)"
-    assert not git("diff", "--name-only", "HEAD", "--", rel).stdout.strip(), "t2_gates.json changed since its commit"
+    stub = DS.SET == "fresh_stub" and __import__("os").environ.get("T2_STUB_NOCOMMIT") == "1"   # tests only
+    assert stub or git("ls-files", "--error-unmatch", rel).returncode == 0, "t2_gates.json is not committed (§6 step 7)"
+    assert stub or not git("diff", "--name-only", "HEAD", "--", rel).stdout.strip(), "t2_gates.json changed since its commit"
     g = json.loads(GATES.read_text())
     assert g["all_gates_passed"], "a gate failed: T2 NOT PASSED, no verdict is computed (§7)"
     ctx = context()

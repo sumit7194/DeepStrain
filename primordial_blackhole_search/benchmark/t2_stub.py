@@ -2,8 +2,8 @@
 [model: Claude Opus 5.5]
 
   T2_SET=fresh_stub T2_TEST=1 python benchmark/t2_stub.py make     24 segments of seeded coloured Gaussian noise per
-        detector (aLIGO design PSD, pycbc), float32 like fetch.py's files; 2 distinct series per detector, linked to the
-        24 segment names (disk ~0.27 GB). Writes fresh_stub/manifest.json and marks the runbook's init and fetch done.
+        detector (aLIGO design PSD, pycbc), float32 like fetch.py's files, one distinct series per (segment, detector)
+        (disk ~3.2 GB; shared series tie the Y1 statistics exactly, which the plan's assert refuses). Writes fresh_stub/manifest.json and marks the runbook's init and fetch done.
   T2_SET=fresh_stub T2_TEST=1 python benchmark/t2_stub.py clean    removes fresh_stub/ (its own tree only)
 The numbers it produces mean nothing and are never read as results.
 """
@@ -28,18 +28,11 @@ def make():
     assert not DS.MANIFEST.exists(), "stub exists: run clean first"
     DS.DATA.mkdir(parents=True, exist_ok=True)
     psd = aLIGOZeroDetHighPower(SEG * FS // 2 + 1, 1.0 / SEG, 10.0)
-    base = {}
-    for d_i, det in enumerate(("H1", "L1")):
-        for v in range(2):
-            x = noise_from_psd(SEG * FS, 1.0 / FS, psd, seed=1000 + 10 * d_i + v).numpy().astype(np.float32)
-            f = DS.DATA / f"base_{det}_{v}.npy"
-            np.save(f, x)
-            base[(det, v)] = f
     sha = {}
-    for i, g in enumerate(SEGS):
-        for det in ("H1", "L1"):
+    for i, g in enumerate(SEGS):                 # one distinct series per (segment, detector): shared series give exact
+        for d_i, det in enumerate(("H1", "L1")):  # ties in the Y1 statistics, which the plan's assert rightly refuses
             dst = DS.DATA / f"{det}_{g}.npy"
-            dst.symlink_to(base[(det, (i + (det == "L1")) % 2)].name)
+            np.save(dst, noise_from_psd(SEG * FS, 1.0 / FS, psd, seed=1000 + 2 * i + d_i).numpy().astype(np.float32))
             sha[f"{det}_{g}"] = {"npy_sha256": hashlib.sha256(dst.read_bytes()).hexdigest(), "gwosc_url": "stub"}
     DS.MANIFEST.write_text(json.dumps({"run": "stub", "segment_len_s": SEG, "sample_rate": FS, "test": SEGS, "dev": [],
                                        "sha256": sha}, indent=1))
