@@ -539,3 +539,54 @@ exists). A latent fault in step T's frozen plan code, fixed assert-only.**
 - It is not an O3a replication.
 - It says nothing about L384, other eras, spins or eccentricity.
 - K2's shortcut bias is measured and reported, but under C-A it no longer enters the statistic.
+
+## Amendment A5 (2026-12-01; the Bridge's ruling after the dry-run desk pass; append-only; no O3b data, no F2 number, no full-path wrong-template score read on any data)
+
+**No gate, bar, threshold or x\* changes.** The amendment does two things: it states in advance what each failure
+pattern means, and it names two a-priori risks with the numbers known now. A failure there will then be read as
+foreseen, not explained afterwards.
+
+### A5.1 What each failure pattern means (fixed now)
+
+**Any failure is "T2 NOT PASSED" (§7).**
+- `verdict` refuses, so **no R_fresh is computed**, and there is no SURVIVES / DIES / INCONCLUSIVE.
+- A NOT PASSED is never reported as DIES, as evidence for or against the cascade's sensitivity, or as a grade of
+  §8's R prediction. §8's gate prediction (P ≈ 0.6) is graded as failed, naming the gate.
+- No retry, no re-tuning (§7).
+
+**When several gates fail, all are listed with their numbers, unranked.**
+
+| Failing gate | Means on O3b | Does NOT mean |
+|---|---|---|
+| **F1 wrong-template, full path, and the ONLY failure** | The full path does not separate wrong-template injections from the cascade's 1/day threshold at the registered margin (passes > x\*, a self-created gate counting as a pass). The second look's template selectivity is insufficient at this threshold on these data. | Anything about R. It is not "the cascade is less sensitive than Y1", and not "it would have survived". |
+| F1 wrong-template, shortcut | The same statement for the shortcut scoring | as above |
+| F1 nulls | Noise-only injections cross the threshold more often than the 1/1440 rate allows. The threshold's false-alarm calibration fails on these data. | that the twin or K1 background is wrong (K1 tests that) |
+| F2 (i)/(ii)/(iii), shortcut | That decoy family crosses at > 2 %. The cascade is vulnerable to that glitch or drift class. For (i) and (ii) this is the binding test (A1.2). | — |
+| F2, full path | The same, with full-path conditioning. For (i) and (ii), a full-path failure is the stronger finding, since gating was expected to remove them (A1.2). | — |
+| P1 | The full path recovers < 0.90 of ρ_opt in a q stratum, or < 90 % of loud injections pass the twin threshold: a loss of recovered SNR | a false-alarm problem |
+| K1 (clause 1 or depth) | The twin background does not reproduce the matched-time MC tail. The cascade threshold is not trustworthy on these data. | — |
+| Allen off-grid / C11 true lag / C11 must-fail | The χ² consistency statistic is off its expected distribution, or no longer rejects mismatched signals | — |
+| N1 / C12 | A numerical-precision failure (float32 vs float64; closure) | anything physical |
+
+### A5.2 Named a-priori risks (numbers from the tuning set and the dry run, before any O3b data)
+
+- **F1 wrong-template, full path: the likeliest single failure.** This was already §8's second-likeliest, after K1.
+  - On the tuning set's SHORTCUT (L128, p16, threshold 62.36), the three highest wrong-template scores are
+    **61.64, 60.57 and 58.82 (0.988, 0.971, 0.943 of threshold)**. Three passes fail (x\* = 2 at n = 218).
+  - K2 (6470eeb) found full and shortcut ρ̂ within **3.1 %** (score ≈ 6 %) on 15 true-template injections, with the
+    shortcut reading high. The wrong-template direction is unmeasured. A ~6 % rise in full-path wrong-template
+    scores would put all three over.
+  - Self-created gates count as passes. None has been seen on fg or wrong-template runs: 0 of 21 rows (cost pilot fg
+    0/3; stub dry run full-path fg 0/9, wrong 0/9).
+  - O3b's threshold and wrong-template population differ, so these margins are indicative, not a prediction.
+- **F2 on the full path: unmeasured by design (A1.2).** Tuning-shortcut decoy maxima are **dec_sg 0.84,
+  dec_train 0.87, dec_drift 0.93** of threshold, all 0 of 200 above it. By mechanism, full-path gating removes (i)
+  and (ii), and v acts on (iii). No full-path F2 number has been read on any data.
+- **Full-path P1 has a thin margin, but it is not named a risk.** Tuning-shortcut medians are 0.951 and 0.938
+  against 0.90; with the 3.1 % K2 shift, the worst case is ≈ 0.909.
+
+### A5.3 Not done, deliberately
+
+Full-path wrong-template scores have not been measured on the tuning set, and are not measured before the fresh run
+unless the Bridge rules otherwise. The gate is fixed either way. A measurement could only change this risk
+statement, and reading it now invites tuning the method to the margin.
