@@ -56,6 +56,24 @@
      `ValueError: min() iterable argument is empty`. It never passes or skips. The message is generic, not
      N1-specific.
 
+6. **Grid metric's fiducial filter read from the set's own state (real, c31be48).**
+   - `coh2c_grid.weights` read `wsnip_H1_1249001472.npy` via L.STATE. On O3b, every box without a reused tuning grid
+     would have failed to build: the file is missing in the fresh tree, and the sandbox denies the tuning one.
+   - Fix: an allowlisted, sha256-checked shared input (`dataset.grid_fiducial`). It is a frozen design input; its
+     mtime (25 Nov) predates every tuning grid.
+   - **Check:** tuning tids 204 and 1544, rebuilt through the new path, are byte-identical.
+   - **Hardening (the Bridge's request; no behaviour change in normal runs):**
+     - `dataset.py` refuses `python -O` / `PYTHONOPTIMIZE`. The step-6 gates are 145 asserts across 18 files.
+     - The two sha gates (`grid_fiducial`, `check_grid`) raise explicitly.
+     - The static check confirms every step-6 module and tool imports dataset (directly or via a carrier) before its
+       own asserts. That found `lowmem_psd.py` and `t2_rebuild_test.py`; both are fixed, and the check is planted.
+     - `tools/t2_O_test.out`: 5/5 (refused under -O, -OO and PYTHONOPTIMIZE; a normal import runs).
+7. **Drift sweep found too few drift decoys (stub shape).** My candidate cap took the FIRST 12 bg candidates, which
+   sit in the segment-start edge and are mostly invalid, so fewer than 4 valid bg candidates fed the decoys. The cap
+   is now evenly spaced. Real data has 200 drift decoys against the sweep's 50.
+   - Before this, attempt 6 passed every stage through the full-path fg/wrong run, including N1 on a newly built grid
+     (the fix-6 path, live).
+
 ## Limits of the stub, and what covers each at full size (the Bridge's item)
 
 - **Count caps** (Y1 templates 6, candidates 12 per kind, Allen 6, decoys 4, K1 40 samples from R = 1, one

@@ -20,6 +20,7 @@ import numpy as np
 B = Path(__file__).resolve().parent
 sys.path.insert(0, str(B.parent))
 from pbh import config as C  # noqa: E402
+import dataset  # noqa: E402,F401  (T2: carries the -O refusal into every process that runs this code)
 
 
 def _median_bias(n):

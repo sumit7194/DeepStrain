@@ -15,9 +15,10 @@ from pathlib import Path
 
 BM = Path(__file__).resolve().parent.parent / "primordial_blackhole_search" / "benchmark"
 sys.path.insert(0, str(BM))
-assert os.environ.get("T2_SET") == "fresh_stub" and os.environ.get("T2_TEST") == "1", "run in the test stub"
+import dataset as DS  # noqa: E402  (first: it refuses -O, and refuses fresh_stub without T2_TEST)
 import numpy as np  # noqa: E402
-import dataset as DS  # noqa: E402
+if not (os.environ.get("T2_SET") == "fresh_stub" and os.environ.get("T2_TEST") == "1"):
+    raise SystemExit("run in the test stub: T2_SET=fresh_stub T2_TEST=1")
 
 assert not DS.ROOT.exists(), f"{DS.ROOT} exists (another stub run?): refusing to touch it"
 PY, DRV = sys.executable, str(BM / "coh2t_drive.py")

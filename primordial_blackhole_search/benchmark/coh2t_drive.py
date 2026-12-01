@@ -295,7 +295,7 @@ def plan_bg():
     segs = segments()
     st = json.loads((DS.STATE / "realbg" / "caught_bg.json").read_text())
     cands, n_floor = _bg_candidates(segs, st)
-    cands = cands[:DS.stub_cap("candidates")]  # stub count cap (None outside fresh_stub: every candidate)
+    cands = cands[::len(cands) // DS.stub_cap("candidates")][:DS.stub_cap("candidates")] if DS.stub_cap("candidates") else cands  # stub count cap: evenly spaced (the first few sit in the invalid segment-start edge); None outside fresh_stub
     bg_v = [c for c in cands if c["kind"] == "bg" and c["valid"]]
     cands += [dict(c, kind="twin") for c in bg_v]
     cands += _allen_candidates([c for c in cands if c["kind"] == "twin"])

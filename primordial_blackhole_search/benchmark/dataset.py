@@ -19,6 +19,8 @@ from pathlib import Path
 B = Path(__file__).resolve().parent
 SETS = {"tuning": B, "fresh_o3b": B / "fresh_o3b", "fresh_stub": B / "fresh_stub"}
 SET = os.environ.get("T2_SET") or "tuning"
+if not __debug__:                               # the Bridge, 2026-12-01: the step-6 gates are asserts, which -O strips
+    raise SystemExit("T2 code must not run under python -O / PYTHONOPTIMIZE: its gates are asserts")
 if SET not in SETS:
     raise SystemExit(f"T2_SET={SET!r} is not one of {sorted(SETS)}")
 if SET == "fresh_stub" and os.environ.get("T2_TEST") != "1":
@@ -57,7 +59,8 @@ def grid_fiducial():
     """The grid metric's fiducial filter, the same file in every set; in a fresh set its sha256 is checked."""
     if FRESH:
         h = hashlib.sha256(GRID_FIDUCIAL.read_bytes()).hexdigest()
-        assert h == GRID_FIDUCIAL_SHA, f"grid fiducial filter sha256 {h[:12]} != recorded {GRID_FIDUCIAL_SHA[:12]}"
+        if h != GRID_FIDUCIAL_SHA:
+            raise RuntimeError(f"grid fiducial filter sha256 {h[:12]} != recorded {GRID_FIDUCIAL_SHA[:12]}")
     return GRID_FIDUCIAL
 
 
@@ -128,7 +131,8 @@ def check_grid(path):
         _GRID_SHA = json.loads(GRID_MANIFEST.read_text())["sha256"]
     h = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     want = _GRID_SHA.get(Path(path).name)
-    assert want == h, f"grid {Path(path).name}: sha256 {h[:12]} != manifest {str(want)[:12]}"
+    if want != h:
+        raise RuntimeError(f"grid {Path(path).name}: sha256 {h[:12]} != manifest {str(want)[:12]}")
 
 
 def sandbox_profile():

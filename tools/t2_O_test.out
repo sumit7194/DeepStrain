@@ -1,0 +1,6 @@
+ok   python -O import dataset: refused
+ok   PYTHONOPTIMIZE=1 import dataset: refused
+ok   python -OO import coh2t_drive (via dataset): refused
+ok   normal import dataset: ran
+ok   normal import coh2t_drive: ran
+5 passed, 0 failed (of 5)

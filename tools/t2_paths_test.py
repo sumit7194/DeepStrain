@@ -33,6 +33,54 @@ def violations(files):
     return out
 
 
+ENTRY_TOOLS = [REPO / "tools" / "t2_n1_test.py", REPO / "tools" / "t2_rebuild_test.py", BM / "t2_grids.py",
+               BM / "t2_stub.py", BM / "t2_transients.py"]
+
+
+def guard_order(files):
+    """The -O refusal lives in dataset.py, so it protects only processes that import dataset before any of their own
+    gates run (the Bridge, 2026-12-01). A module CARRIES the guard if a top-level import of dataset, or of a benchmark
+    module that carries it, comes before its first top-level assert. Every step-6 module and tool must carry it."""
+    import ast
+    srcs = {f.stem: ast.parse(f.read_text()) for f in BM.glob("*.py")}
+    memo = {}
+
+    def carries(name, seen=()):
+        if name == "dataset":
+            return True
+        if name in memo:
+            return memo[name]
+        if name not in srcs or name in seen:
+            return False
+        ok = False
+        for node in srcs[name].body:
+            if isinstance(node, ast.Assert):
+                break
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+            if any(carries(m.split(".")[0], seen + (name,)) for m in mods):
+                ok = True
+                break
+        memo[name] = ok
+        return ok
+    bad = []
+    for f in files:
+        tree = ast.parse(Path(f).read_text())
+        ok = False
+        for node in tree.body:
+            if isinstance(node, ast.Assert):
+                break
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+            if any(carries(m.split(".")[0]) for m in mods):
+                ok = True
+                break
+        print(f"GUARD {'ok ' if ok else 'BAD'} {Path(f).name}")
+        if not ok:
+            bad.append(f"{Path(f).name}: does not import dataset (directly or via a carrier) before its own gates")
+    return bad
+
+
 def main():
     files = [BM / f for f in STEP6]
     missing = [str(f) for f in files if not f.exists()]
@@ -45,8 +93,15 @@ def main():
             src.write_text(src.read_text() + '\nX = np.load(B / "data" / "H1_1249001472.npy")\n')
             caught = violations([src])
             print(f"plant: clean copy passes {ok_clean}; planted path caught {bool(caught)} {caught[-1:] if caught else ''}")
-            sys.exit(0 if ok_clean and caught else 1)
+            g_src = Path(td) / "planted_guard.py"
+            shutil.copy(BM / "coh2t_full.py", g_src)
+            g_clean = not guard_order([g_src])
+            g_src.write_text('assert True, "a gate before any import of dataset"\n' + g_src.read_text())
+            g_caught = bool(guard_order([g_src]))
+            print(f"plant: guard order clean copy passes {g_clean}; an assert before the dataset import caught {g_caught}")
+            sys.exit(0 if ok_clean and caught and g_clean and g_caught else 1)
     v = violations(files)
+    v += guard_order(files + ENTRY_TOOLS)
     for f in files:                       # stub caps (plan §4c): every call site marked as a count cap, listed for review
         for n, line in enumerate(f.read_text().split("\n"), 1):
             if "stub_cap(" in line:
