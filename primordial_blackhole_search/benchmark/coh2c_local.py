@@ -368,7 +368,9 @@ def prep(det, gps, inj_ids=()):
 def load_ww(det, gps, inj_ids=()):
     import subprocess
     tag = ww_tag(det, gps, inj_ids)
-    if not (STATE / f"rows_{tag}.json").exists():
+    # prep also when only the series is missing (dropseries keeps rows and filter): T2 rebuilds the series before the fg
+    # shortcut runs, and prepseries then checks every rebuilt file against the recorded sha256 (stub dry run, 2026-12-01)
+    if not ((STATE / f"rows_{tag}.json").exists() and (STATE / f"ww_{tag}.npy").exists()):
         subprocess.run([sys.executable, "-u", __file__, "prep", det, str(gps), *map(str, inj_ids)], check=True)
     rows = {int(k): v for k, v in json.loads((STATE / f"rows_{tag}.json").read_text()).items()}
     return np.load(STATE / f"ww_{tag}.npy", mmap_mode="r"), np.load(STATE / f"wsnip_{tag}.npy"), rows
