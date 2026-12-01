@@ -12,9 +12,13 @@ path (coh2t_drive.score_kind -> candidate, with C12 and its float64 arbitration)
 Self-created gates (A1 / C-C): a gate in the candidate's own list, inside its snippet (the 512 s the engine reads)
 widened by SELF_TOL_S, with no gate of the uninjected noise's committed list within SELF_TOL_S of it.
 
+Drift-plant sweep (A1.2, reported, not a gate): kind 'sweep' = the first N_SWEEP dec_drift candidates by n, each at
+every a in SWEEP_A (own times and durations; only a changes), keys sweep_a<a>_<n>.
+
   python benchmark/coh2t_full.py run <kinds> [<limit per kind>]     score (engine process; pycbc only in children)
   python benchmark/coh2t_full.py reduce                             own-v scores per p (CPU, pycbc)
-  python benchmark/coh2t_full.py prep <det> <gps> <n>               child: one detector's full-path series
+  python benchmark/coh2t_full.py evaluate                           F2 full path + sweep table at p16 (CPU)
+  python benchmark/coh2t_full.py prep <det> <gps> <key>             child: one detector's full-path series
 Output dir: results/coh2t/t2/full/ (COH2T_FULL_OUT overrides it, e.g. for a cost pilot).
 """
 import json
@@ -31,14 +35,33 @@ import coh2t_drive as D
 L, B, FS = D.L, D.B, D.FS
 L_MAX = 128
 KINDS = ("fg", "wrong", "dec_sg", "dec_train", "dec_drift")
+SWEEP_A = (0.3, 0.6, 1.2, 2.4, 4.8)
+N_SWEEP = 50
+DECOYS = ("dec_sg", "dec_train", "dec_drift")
 SELF_TOL_S = 0.5                 # PyCBC gate: window 0.25 s + taper 0.25 s (as realbg_cascade.gate_window)
 WORK = D.STATE / "full"
 OUT = Path(os.environ.get("COH2T_FULL_OUT", str(D.OUT / "t2" / "full")))
 
 
-def cands(kinds):
+def todo_list(kinds, limit=None):
+    """[(key, candidate)] for the requested kinds; 'sweep' expands to the drift-plant sweep."""
     pl = D.load_plan()
-    return {c["n"]: c for c in pl["candidates"] if c["kind"] in kinds and c["valid"]}
+    valid = [c for c in pl["candidates"] if c["valid"]]
+    out = []
+    for k in kinds:
+        if k == "sweep":
+            base = sorted((c for c in valid if c["kind"] == "dec_drift"), key=lambda c: c["n"])[:N_SWEEP]
+            assert len(base) == N_SWEEP, "fewer dec_drift candidates than N_SWEEP"
+            part = [(f"sweep_a{a}_{c['n']}", dict(c, sweep_a=a, decoy={d: dict(c["decoy"][d], a=a) for d in ("H1", "L1")}))
+                    for a in SWEEP_A for c in base]
+        else:
+            part = [(f"{k}_{c['n']}", c) for c in valid if c["kind"] == k]
+        out += part[: int(limit)] if limit is not None else part
+    return out
+
+
+def cand_for(key):
+    return dict(todo_list(("sweep",) if key.startswith("sweep_") else (key.rsplit("_", 1)[0],)))[key]
 
 
 def shortcut_scale(c):
@@ -72,19 +95,19 @@ def self_gates(own, noise, gps, i_c):
     return [t for t in own if t0 <= t <= t1 and not any(abs(t - u) <= SELF_TOL_S for u in noise)]
 
 
-def prep(det, gps, n):
-    """Child (pycbc, no torch): V4's conditioning of raw + extra for one detector of candidate n."""
+def prep(det, gps, key):
+    """Child (pycbc, no torch): V4's conditioning of raw + extra for one detector of candidate `key`."""
     import coh2t
     import realbg_cascade as R
     from lowmem_psd import estimate_psd
     from pycbc.psd.variation import calc_filt_psd_variation
     from pycbc.strain.strain import detect_loud_glitches
     from pycbc.types import TimeSeries
-    gps, n = int(gps), int(n)
-    tag = f"{det}_{n}"
+    gps = int(gps)
+    tag = f"{det}_{key}"
     if (WORK / f"done_{tag}.json").exists():
         return
-    c = cands(KINDS)[n]
+    c = cand_for(key)
     t0 = time.time()
     x0 = np.load(B / "data" / f"{det}_{gps}.npy").astype(np.float64)
     xs = x0 + raw_extra(c, det, gps, x0)
@@ -106,52 +129,52 @@ def prep(det, gps, n):
 
 def run(kinds, limit=None):
     kinds = tuple(kinds.split(","))
-    assert all(k in KINDS for k in kinds), f"unknown kind in {kinds}"
+    assert all(k in KINDS + ("sweep",) for k in kinds), f"unknown kind in {kinds}"
     assert not D.c12_stop_file(L_MAX).exists(), "C12_STOP exists: no run until it is ruled on"
-    pl = D.load_plan()
+    _run(sorted(todo_list(kinds, limit), key=lambda kc: (kc[1]["tid"], kc[0])))
+
+
+def _run(todo):
     segs = D.segments()
-    todo = [c for c in pl["candidates"] if c["kind"] in kinds and c["valid"]]
-    if limit is not None:
-        todo = [c for k in kinds for c in [c_ for c_ in todo if c_["kind"] == k][: int(limit)]]
-    todo.sort(key=lambda c: (c["tid"], c["kind"], c["n"]))
     dev = L.pick_dev()
     sign = json.loads((L.OUT / "E1_phase_model.json").read_text())["sign"]
     eng, fine = L.Engine(dev, 4.0, 1), D.Fine(dev)
     OUT.mkdir(parents=True, exist_ok=True)
-    D.log(f"full path L{L_MAX} {kinds}: {len(todo)} candidates on {dev} -> {OUT}")
+    D.log(f"full path L{L_MAX}: {len(todo)} candidates on {dev} -> {OUT}")
     t_start, box, box_tid = time.time(), None, None
-    for j, c in enumerate(todo):
-        out = OUT / f"{c['kind']}_{c['n']}.npz"
+    for j, (key, c) in enumerate(todo):
+        out = OUT / f"{key}.npz"
         if out.exists():
             continue
         t0 = time.time()
         gps = {"H1": segs[c["i"]], "L1": segs[c["iL"]]}
         for det in ("H1", "L1"):
-            subprocess.run([sys.executable, "-u", __file__, "prep", det, str(gps[det]), str(c["n"])], check=True)
+            subprocess.run([sys.executable, "-u", __file__, "prep", det, str(gps[det]), key], check=True)
         t_prep = time.time() - t0
         refs = D.STATE / "chunk" / f"refs_L{L_MAX}_tid{c['tid']:04d}.npy"
         if box_tid != c["tid"]:
             if box is not None:
                 del box
+                if dev == "mps":                           # as coh2t_drive.run: release the box's MPS cache
+                    import torch
+                    torch.mps.empty_cache()
             if not refs.exists():
                 subprocess.run([sys.executable, "-u", str(D.__file__), "chunk", str(L_MAX), str(c["tid"]), "null"],
                                check=True)
             box, box_tid = D.Box(c["tid"], L_MAX, dev, eng, sign, np.load(refs)), c["tid"]
-        n = c["n"]
-
-        def ser(det, g, _n=n):
-            return (np.load(WORK / f"ww_{det}_{_n}.npy", mmap_mode="r"), np.load(WORK / f"wsnip_{det}_{_n}.npy"), {})
+        def ser(det, g, _k=key):
+            return (np.load(WORK / f"ww_{det}_{_k}.npy", mmap_mode="r"), np.load(WORK / f"wsnip_{det}_{_k}.npy"), {})
         cf = dict(c, kind="full")                          # no shortcut extra: the extra is inside the series
         t1 = time.time()
         res = D.score_kind(box, fine, ser, [cf], "full", None, L_MAX)
         meta, arrs = D.box_record(box, c["tid"], L_MAX, "full", [cf], res, t1)
         if meta.get("closure_max", 0.0) > D.CLOSURE_MAX:
-            meta, arrs = D.c12_float64(c["tid"], L_MAX, f"full_{c['kind']}_{n}", [cf], sign, refs, ser, None,
+            meta, arrs = D.c12_float64(c["tid"], L_MAX, f"full_{key}", [cf], sign, refs, ser, None,
                                        meta, arrs)
         assert meta.get("closure_max", 0.0) <= D.CLOSURE_MAX, \
-            f"closure {meta['closure_max']:.2e} > {D.CLOSURE_MAX:g} for {c['kind']} {n}: correctness gate (C12)"
-        done = {det: json.loads((WORK / f"done_{det}_{n}.json").read_text()) for det in ("H1", "L1")}
-        meta.update(orig_kind=c["kind"], gps=gps, prep={det: {k: v for k, v in d.items()} for det, d in done.items()},
+            f"closure {meta['closure_max']:.2e} > {D.CLOSURE_MAX:g} for {key}: correctness gate (C12)"
+        done = {det: json.loads((WORK / f"done_{det}_{key}.json").read_text()) for det in ("H1", "L1")}
+        meta.update(key=key, orig_kind="sweep" if "sweep_a" in c else c["kind"], sweep_a=c.get("sweep_a"), gps=gps, prep={det: {k: v for k, v in d.items()} for det, d in done.items()},
                     prep_seconds=round(t_prep, 1), score_seconds=round(time.time() - t1, 1),
                     scale=1.0 if c["kind"] in ("fg", "wrong") else shortcut_scale(c), self_tol_s=SELF_TOL_S)
         raw = {k: np.asarray(res[0][k]) for k in ("H_rho", "H_chi2", "L_rho", "L_chi2", "H_gps", "L_gps0")}
@@ -159,11 +182,11 @@ def run(kinds, limit=None):
         np.savez(tmp, meta=json.dumps(meta), **{f"raw_{k}": v for k, v in raw.items()}, **arrs)
         os.replace(tmp, out)
         for det in ("H1", "L1"):
-            for f in (f"ww_{det}_{n}.npy", f"wsnip_{det}_{n}.npy"):
+            for f in (f"ww_{det}_{key}.npy", f"wsnip_{det}_{key}.npy"):
                 (WORK / f).unlink(missing_ok=True)
-        if j + 1 == len(todo) or todo[j + 1]["tid"] != c["tid"]:
+        if j + 1 == len(todo) or todo[j + 1][1]["tid"] != c["tid"]:
             refs.unlink(missing_ok=True)
-        D.log(f"full {c['kind']} {n} (tid {c['tid']}): prep {t_prep:.1f} s, score {meta['score_seconds']} s, "
+        D.log(f"full {key} (tid {c['tid']}): prep {t_prep:.1f} s, score {meta['score_seconds']} s, "
               f"self-gates H1 {len(done['H1']['self_gates'])} L1 {len(done['L1']['self_gates'])} | "
               f"({j + 1}/{len(todo)}) {(time.time() - t_start) / 3600:.3f} h | footprint {L.peak_footprint_mb()} MB")
 
@@ -197,25 +220,106 @@ def score_one(z, meta, vser):
     return out
 
 
-def reduce():
+def _vser_path(path):
     from pycbc.types import TimeSeries
+    q = np.load(path)
+    return TimeSeries(q["values"], delta_t=float(q["delta_t"]), epoch=float(q["start"]))
+
+
+def _vser(key):
+    return {det: _vser_path(WORK / f"v_{det}_{key}.npz") for det in ("H1", "L1")}
+
+
+def reduce():
     rows = []
     for f in sorted(OUT.glob("*.npz")):
         if f.name.endswith(".tmp.npz"):
             continue
         z = np.load(f)
         meta = json.loads(str(z["meta"]))
-        n = meta["candidates"][0]["n"]
-        vser = {}
-        for det in ("H1", "L1"):
-            q = np.load(WORK / f"v_{det}_{n}.npz")
-            vser[det] = TimeSeries(q["values"], delta_t=float(q["delta_t"]), epoch=float(q["start"]))
-        rows.append(dict(n=n, kind=meta["orig_kind"], scale=meta["scale"],
+        key, n = meta["key"], meta["candidates"][0]["n"]
+        vser = _vser(key)
+        rows.append(dict(key=key, n=n, kind=meta["orig_kind"], sweep_a=meta["sweep_a"], scale=meta["scale"],
                          self_gates={det: len(meta["prep"][det]["self_gates"]) for det in ("H1", "L1")},
                          scores=score_one(z, meta, vser)))
     res = dict(rows=rows, n=len(rows), out_dir=str(OUT), model="Claude Opus 5.5", env=L.stamp())
     D.atomic_json(OUT / "reduced.json", res)
     D.log(f"full reduce: {len(rows)} candidates -> {OUT / 'reduced.json'}")
+
+
+PARITY_INJ = 755
+PARITY_TOL = 1e-6
+
+
+def parity():
+    """V4 parity (registration C-A, §4): this production full path must reproduce coh2t_k2diag.py V4 (6470eeb) on
+    the reference injection (tuning-set inj 755) to <= 1e-6 relative on rho^_net, chi^2_r(H1) and chi^2_r(L1) at
+    every p. Engine pass in a process of its own; scoring with own v (pycbc) after it. Write-once."""
+    global OUT
+    OUT = D.OUT / "t2" / "v4parity"
+    res_path = OUT / "v4parity.json"
+    assert not res_path.exists(), "v4parity.json exists: write-once (one attempt)"
+    (key, c), = [kc for kc in todo_list(("fg",)) if kc[1]["inj"] == PARITY_INJ]
+    if not (OUT / f"{key}.npz").exists():
+        subprocess.run([sys.executable, "-u", __file__, "parity_run", key], check=True)
+    z = np.load(OUT / f"{key}.npz")
+    mine = score_one(z, json.loads(str(z["meta"])), _vser(key))
+    import coh2t_k2diag as K
+    zk = np.load(D.OUT / "k2diag" / f"inj_{PARITY_INJ}.npz")
+    vk = {det: _vser_path(K.DIAG / f"vV4_{det}_{PARITY_INJ}.npz") for det in ("H1", "L1")}
+    ref = {str(p_): v for p_, v in K._score(zk, "V4", vk["H1"], vk["L1"], D.segments()[c["i"]]).items()}
+    rows, worst = {}, 0.0
+    for p in mine:
+        d = {f: abs(mine[p][f] / ref[str(p)][f] - 1) for f in ("rho_net", "chi2r_H", "chi2r_L")}
+        rows[p] = dict(mine={f: mine[p][f] for f in d}, v4={f: ref[str(p)][f] for f in d}, rel=d)
+        worst = max(worst, *d.values())
+    out = dict(inj=PARITY_INJ, key=key, tol=PARITY_TOL, worst_rel=worst, passed=bool(worst <= PARITY_TOL), per_p=rows,
+               reference="coh2t_k2diag._score(V4) on results/coh2t/k2diag/inj_755.npz + state vV4 series (6470eeb)", model="Claude Opus 5.5",
+               env=L.stamp())
+    D.atomic_json(res_path, out)
+    print(json.dumps({k: v for k, v in out.items() if k != "env"}, indent=1))
+
+
+def evaluate(p=16):
+    """F2 on the full path (A1.2) at p: per family the pass fraction (primary, scored as the target), without v,
+    the conservative count (a self-created gate counts as a pass) and the self-gate rate; the paired one-path-only
+    counts against the shortcut's reduced scores; the drift-plant sweep table. Threshold: coh2t_reduce's cascade
+    1/day threshold from the reduced background, unweighted (its evaluate_config with all segment weights 1)."""
+    import coh2t_reduce as RD
+    red = json.loads((OUT / "reduced.json").read_text())["rows"]
+    bg_m, bg = RD.load_red(L_MAX, "bg")
+    key = f"score_p{p}"
+    thr = RD.weighted_threshold(bg[key], np.ones(len(bg[key])), RD.FAR_DAY, RD.N_SLIDES * 24 * RD.VALID_S)
+    res = dict(p=p, thr_cascade=thr, families={}, sweep={})
+    for fam in DECOYS:
+        rows = [r for r in red if r["kind"] == fam]
+        if not rows:
+            continue
+        s = np.array([r["scores"][str(p)]["score"] for r in rows])
+        s0 = np.array([r["scores"][str(p)]["score_chi2only"] for r in rows])
+        sg = np.array([r["self_gates"]["H1"] + r["self_gates"]["L1"] > 0 for r in rows])
+        e = dict(n=len(rows), pass_fraction=float(np.mean(s > thr)), passed=bool(np.mean(s > thr) <= 0.02),
+                 pass_fraction_without_v=float(np.mean(s0 > thr)),
+                 conservative_pass_fraction=float(np.mean((s > thr) | sg)), self_gate_rate=float(np.mean(sg)))
+        sc = RD.load_red(L_MAX, fam)
+        if sc is not None:
+            short = dict(zip([m["n"] for m in sc[0]], sc[1][key]))
+            fp = {r["n"]: bool(v > thr) for r, v in zip(rows, s)}
+            both = [n for n in fp if n in short]
+            e["paired"] = dict(n=len(both), shortcut_only=int(sum(short[n] > thr and not fp[n] for n in both)),
+                               full_only=int(sum(fp[n] and not short[n] > thr for n in both)))
+        res["families"][fam] = e
+    for a in SWEEP_A:
+        rows = [r for r in red if r["kind"] == "sweep" and r["sweep_a"] == a]
+        if rows:
+            s = np.array([r["scores"][str(p)]["score"] for r in rows])
+            s0 = np.array([r["scores"][str(p)]["score_chi2only"] for r in rows])
+            res["sweep"][str(a)] = dict(n=len(rows), with_v=float(np.mean(s > thr)), without_v=float(np.mean(s0 > thr)),
+                                        self_gate_rate=float(np.mean([r["self_gates"]["H1"] + r["self_gates"]["L1"] > 0
+                                                                      for r in rows])))
+    res.update(model="Claude Opus 5.5", env=L.stamp())
+    D.atomic_json(OUT / "f2_full_eval.json", res)
+    print(json.dumps({k: v for k, v in res.items() if k != "env"}, indent=1))
 
 
 if __name__ == "__main__":
@@ -226,5 +330,12 @@ if __name__ == "__main__":
         run(a[2], a[3] if len(a) > 3 else None)
     elif a[1] == "reduce":
         reduce()
+    elif a[1] == "evaluate":
+        evaluate()
+    elif a[1] == "parity":
+        parity()
+    elif a[1] == "parity_run":
+        OUT = D.OUT / "t2" / "v4parity"
+        _run([(a[2], cand_for(a[2]))])
     else:
         raise SystemExit(__doc__)

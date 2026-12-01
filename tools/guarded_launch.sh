@@ -10,4 +10,5 @@ RUNDIR=$1; HASH=$2; LOG=$3; shift 3
 [ "$1" = -- ] && shift
 /usr/bin/python3 -I "$(cd "$(dirname "$0")" && pwd)/launch_guard.py" --rundir "$RUNDIR" --head "$HASH" --log "$LOG" -- "$@" || exit 7
 cd "$RUNDIR" || exit 7
+export LAUNCH_HASH="$HASH"           # run.sh re-checks the guard at every step it launches
 exec "$@"

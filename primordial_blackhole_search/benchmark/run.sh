@@ -11,6 +11,11 @@ CAP=${BENCH_RSS_CAP_KB:-4194304}
 case "$CAP" in ''|*[!0-9]*) echo "refusing BENCH_RSS_CAP_KB='$CAP' (positive integer KB)"; exit 2;; esac
 [ "$CAP" -gt 0 ] || { echo "refusing BENCH_RSS_CAP_KB=0"; exit 2; }
 [ -f $S/$NAME.pid ] && kill -0 "$(cat $S/$NAME.pid)" 2>/dev/null && { echo "$NAME already running (pid $(cat $S/$NAME.pid))"; exit 1; }
+# Launch guard (the Bridge's fleet rule, 2026-11-30): refuse unless LAUNCH_HASH names HEAD and the code is committed.
+# tools/guarded_launch.sh exports LAUNCH_HASH; a driver launched through it passes it on, so every step re-checks.
+[ -n "${LAUNCH_HASH:-}" ] || { echo "refusing $NAME: LAUNCH_HASH unset (launch through tools/guarded_launch.sh)"; exit 7; }
+/usr/bin/python3 -I ../tools/launch_guard.py --rundir . --head "$LAUNCH_HASH" --log $S/launch_guard.log \
+  -- .venv/bin/python -u "$@" >/dev/null || { echo "refusing $NAME: launch guard (see $S/launch_guard.log)"; exit 7; }
 export OMP_NUM_THREADS=2 VECLIB_MAXIMUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 nohup perl -MPOSIX -e 'setsid(); exec @ARGV' nice -n 15 .venv/bin/python -u "$@" >> $S/$NAME.log 2>&1 &
 PID=$!; echo $PID > $S/$NAME.pid
