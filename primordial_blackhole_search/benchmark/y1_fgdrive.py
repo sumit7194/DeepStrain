@@ -15,6 +15,7 @@ import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set 
 Y1 = str(B / "y1_bank.py")
 STATE = DS.STATE / "y1"
 K, PARTS = 8, 6
+K = DS.stub_cap("y1_fg_realisations") or K  # stub count cap (None outside fresh_stub)
 
 for r in range(K):
     if (STATE / f"fg_{r}.json").exists():

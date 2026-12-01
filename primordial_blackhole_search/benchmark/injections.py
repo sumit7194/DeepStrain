@@ -25,6 +25,7 @@ import dataset as DS  # noqa: E402  (T2 data-set switch; installs the fresh-set 
 
 SEED = 20261117
 K = 8
+K = DS.stub_cap("y1_fg_realisations") or K  # stub count cap (None outside fresh_stub)
 SPACING_S, EDGE_S, JITTER_S = 480, 400, 60
 DC_LO, DC_HI = 5.0, 500.0  # Mpc, chirp distance. DC_HI measured, not guessed: on segment 1249001472 the largest
 # network SNR x d_c was ~2,200 Mpc (SNR 8 at d_c = 272), so with a 300 Mpc cap a good pipeline would still find

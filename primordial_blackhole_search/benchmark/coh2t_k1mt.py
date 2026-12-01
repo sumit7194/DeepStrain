@@ -37,6 +37,7 @@ T2 = D.OUT / "t2"
 USED_R = set(range(8)) | set(range(10, 22)) | {98, 99}   # step T K1 (0-7), the tuning gate (10-21), pilot, pre-check
 FRESH_R0 = 30                                   # T2 A3.2 (the Bridge 2026-12-01): fresh K1 indices r = 30 .. 29 + R
 N_MC_MIN = 100_000
+N_MC_MIN = D.DS.stub_cap("k1_samples") or N_MC_MIN  # stub count cap (None outside fresh_stub)
 SIZING = T2 / "k1mt_sizing.json"
 if D.DS.FRESH:                                  # A3.1: R from erratum 3's rule applied to the fresh plan (size, below)
     _sz = json.loads(SIZING.read_text()) if SIZING.exists() else None
@@ -228,7 +229,7 @@ def size(r_max=40):
     assert not SIZING.exists(), f"{SIZING.name} exists: write-once"
     twins = twins_all()
     table = {}
-    for R in range(8, r_max + 1):
+    for R in range(D.DS.stub_cap("k1_r_start") or 8, r_max + 1):  # stub count cap (None outside fresh_stub)
         GATE_R, PER_R = tuple(range(FRESH_R0, FRESH_R0 + R)), -(-N_MC_MIN // R)
         table[R] = dict(per_realisation=PER_R, exhaustions=sum(len(build(r, twins)[1]) for r in GATE_R))
         D.log(f"k1mt size: R {R}: {table[R]}")

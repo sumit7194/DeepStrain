@@ -256,7 +256,7 @@ def _allen_candidates(twins):
     out = []
     rng_a = np.random.default_rng([SEED, 2])
     for fam in ALLEN:
-        for _ in range(N_ALLEN):
+        for _ in range(DS.stub_cap("c11_injections") or N_ALLEN):  # stub count cap (None outside fresh_stub)
             t = twins[int(rng_a.integers(len(twins)))]
             out.append(dict(kind=fam, k=t["k"], i=t["i"], iL=t["iL"], tid=t["tid"], y1=None, i_c=t["i_c"], valid=True,
                             inj_par={det: dict(dt=float(rng_a.uniform(-0.5, 0.5)), rho=float(rng_a.uniform(8, 25)),
@@ -285,6 +285,7 @@ def plan_bg():
     segs = segments()
     st = json.loads((DS.STATE / "realbg" / "caught_bg.json").read_text())
     cands, n_floor = _bg_candidates(segs, st)
+    cands = cands[:DS.stub_cap("candidates")]  # stub count cap (None outside fresh_stub: every candidate)
     bg_v = [c for c in cands if c["kind"] == "bg" and c["valid"]]
     cands += [dict(c, kind="twin") for c in bg_v]
     cands += _allen_candidates([c for c in cands if c["kind"] == "twin"])
@@ -309,15 +310,16 @@ def plan_fg(plant_reorder=False):
     if plant_reorder:
         cands = cands[1:] + cands[:1]
     mcs = np.asarray(Y1.MCS, dtype=np.float64)
-    fg_c = _fg_candidates(segs, st)
+    fg_c = _fg_candidates(segs, st)[:DS.stub_cap("candidates")]  # stub count cap (None outside fresh_stub)
     new = list(fg_c)
     new += [dict(c, kind="null") for c in fg_c]
     new += [dict(c, kind="wrong", tid=int(np.argmin(np.abs(np.log(mcs / (mcs[c["tid"]] * WRONG_MC))))),
                  tid_y1=c["tid"]) for c in fg_c]
     bg_v = [c for c in cands if c["kind"] == "bg" and c["valid"]]
     rng = np.random.default_rng(SEED)                      # plan()'s decoy draw, verbatim
+    n_dec = min(DS.stub_cap("decoys") or N_DECOY, len(bg_v) if DS.stub_cap("decoys") else N_DECOY)  # stub count cap
     for fam in DECOYS:
-        for j in rng.choice(len(bg_v), N_DECOY, replace=False):
+        for j in rng.choice(len(bg_v), n_dec, replace=False):
             c = dict(bg_v[int(j)], kind=fam)
             c.pop("n", None)
             c["decoy"] = decoy_params(fam, rng)

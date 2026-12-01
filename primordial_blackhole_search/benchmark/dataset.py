@@ -89,8 +89,8 @@ def shared(path):
     return p
 
 
-STUB_CAPS = {"y1_templates": 6, "boxes": 2, "k1_realisations": 1, "k1_samples": 40, "y1_fg_realisations": 1,
-             "full_candidates": 3, "c11_injections": 6, "decoys": 4}
+STUB_CAPS = {"y1_templates": 6, "candidates": 12, "k1_r_start": 1, "k1_samples": 40, "y1_fg_realisations": 1,
+             "c11_injections": 6, "decoys": 4}
 
 
 def stub_cap(name):

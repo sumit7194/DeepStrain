@@ -38,6 +38,7 @@ L_MAX = 128
 KINDS = ("fg", "wrong", "dec_sg", "dec_train", "dec_drift")
 SWEEP_A = (0.3, 0.6, 1.2, 2.4, 4.8)
 N_SWEEP = 50
+N_SWEEP = DS.stub_cap("decoys") or N_SWEEP  # stub count cap (None outside fresh_stub)
 DECOYS = ("dec_sg", "dec_train", "dec_drift")
 CHUNK_N = 25                     # candidates per engine process (the pilot's engine footprint creeps ~25 MB per box)
 SELF_TOL_S = 0.5                 # PyCBC gate: window 0.25 s + taper 0.25 s (as realbg_cascade.gate_window)
