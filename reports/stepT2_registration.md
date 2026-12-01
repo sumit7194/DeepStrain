@@ -482,6 +482,35 @@ exists). Four points the single-pass tuning code left implicit, fixed now.**
    - The full `submit` / `caught` later assert that their bg part is byte-identical to the bg-phase output.
    - A planted mismatch must trip that assert. This is the same pattern as `plan_bg` / `plan_fg` (A2).
 
+**Amendment A4 (2026-12-01; the Bridge's approval; found by the stub dry run before the step-4 commit; no fresh data
+exists). A latent fault in step T's frozen plan code, fixed assert-only.**
+- **The fault.** `coh2t_drive.plan` asserted `len(re-derived bg candidates) == caught.n1`.
+  - caught.json's n1 is a POSITION: `thr1 = bg[n1]`, with the slides' stats sorted loudest first. Its candidates are
+    the triggers strictly ABOVE thr1.
+  - Y1 writes its stats to 5 decimals, and at the tuning threshold there are ~1.34 triggers per 1e-5 step. A tie at
+    position n1 is therefore likely on any new data. caught then selects n1 − 1, and the assert fails even though
+    caught and the plan agree.
+- **The tuning set passed by luck:** bg[n1−1] = 10.64850 against bg[n1] = 10.64849, one rounding step apart.
+- **What the stub showed:** 48 distinct synthetic series; re-derived 39,320 against n1 = 39,321.
+- **Clustering ruled out first.** On the tuning set, `evaluate.cluster` drops 0 of 1,658,960 Y1 triggers. The
+  minimum Y1 trigger spacing is 1.0003 s, and by construction it cannot fall below 1.000244 s.
+- **Consequence had it reached O3b:** 6(b) would have aborted, which §7 makes "T2 NOT PASSED", for a bookkeeping
+  reason.
+- **The fix (assert-only):** `bg_count_ok`. The re-derived count must equal the number caught itself selected, which
+  must be ≤ n1. The exact per-(slide, segment) agreement check that follows is unchanged. No candidate, threshold or
+  statistic changes. **The tuning plan.json regenerated with the fix is byte-identical.**
+- **Plants** (`tools/t2_n1_test.py`):
+  - (i) a tie at n1: the old assert fails and the new check passes;
+  - (ii) one candidate missing from the re-derived set: the new check still fails;
+  - (ii′) one extra re-derived candidate: it fails;
+  - (iii) no tie: both pass.
+- **Other threshold-by-position uses in step-6 code**, checked:
+  - `weighted_threshold` (cascade, twin and Y1 thresholds) and realbg's reported Y1 thresholds take a position and
+    compare with `>`. A tie only makes them conservative, never asserts a count, and is covered by
+    coh2t_reduce's self-test.
+  - K1's depth level (`np.sort(mc)[::-1][19]`) works on unrounded float64 scores, where ties are negligible. No
+    other count assert exists.
+
 ## 7. Terminal rules, fixed now
 
 - **Burned once fetched:** once O3b strain is fetched, those 24 GPS are used. No redraw of O3b segments under T2.
