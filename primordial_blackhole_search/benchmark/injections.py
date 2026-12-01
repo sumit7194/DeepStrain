@@ -56,7 +56,10 @@ def table(lock=None):
     man = json.loads(DS.MANIFEST.read_text())
     if DS.FRESH:                                   # T2: the fresh table needs the lock hash; the tuning table never does
         assert lock is not None, "a fresh-set table needs --lock <step-4 hash>"
-        seed = lock_seed(lock)
+        if DS.SET == "fresh_stub" and lock == "stub":      # tests only (dataset.py refuses fresh_stub without T2_TEST)
+            seed = 1
+        else:
+            seed = lock_seed(lock)
         assert not TABLE.exists(), f"{TABLE} exists: write-once"
         DS.RESULTS.mkdir(parents=True, exist_ok=True)
         (DS.RESULTS / "seed.json").write_text(json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)")))
