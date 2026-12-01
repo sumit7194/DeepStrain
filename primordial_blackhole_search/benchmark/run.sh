@@ -15,6 +15,9 @@
 #      or runs the step. Box loops and per-segment steps skip their own completed work.
 #   4. A "STOP (resume)" line names the step and the output that cannot be verified or adopted. That is a question for
 #      the Bridge, not something to fix by hand: report it before doing anything else.
+# BINDING ON EVERY SESSION (T2 A6.6, A6.10): from the step-4 lock commit until T2 ends, commit NOTHING under
+# primordial_blackhole_search/{benchmark,pbh,scripts} or tools/, except step 6's own registered records under the fresh
+# root. Every fresh stage refuses to start if any such file differs from the lock commit, committed or not.
 cd "$(dirname "$0")/.." || exit 1
 NAME=$1; shift
 S=benchmark/state; mkdir -p $S
