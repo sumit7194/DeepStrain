@@ -74,6 +74,19 @@
    - Before this, attempt 6 passed every stage through the full-path fg/wrong run, including N1 on a newly built grid
      (the fix-6 path, live).
 
+8. **The gates' threshold cross-check compared two −inf values with |a − b| (stub-reachable; fixed).**
+   - `t2_verdict.gates` checks that the F2 full-path evaluator used the same cascade threshold as the gates. In the
+     stub, the capped background is too short for 1/day, so both thresholds are −inf. |−inf − (−inf)| is nan, and
+     the assert failed although the values were equal.
+   - Now `==`: the same computation on the same background must give the same value. On O3b the thresholds are
+     finite, so this could only have bitten if the fresh background were too short, and then the gates would be
+     meaningless anyway. Recorded so the check reads as intended.
+   - Before this, attempt 7 PASSED the whole fg stage: the full-path decoys and drift sweep (12 min), reduce, the full
+     reduce and the F2 full evaluate.
+   - **The one remaining first-N cap,** `coh2t_drive.py` plan_fg `_fg_candidates(...)[:cap]`, was not spread out. It
+     didn't matter: fg candidates are caught injections in id order, and injections are placed ≥ EDGE_S from segment
+     edges by construction, so the first 12 are all valid. Attempt 7's fg stage ran on them.
+
 ## Limits of the stub, and what covers each at full size (the Bridge's item)
 
 - **Count caps** (Y1 templates 6, candidates 12 per kind, Allen 6, decoys 4, K1 40 samples from R = 1, one

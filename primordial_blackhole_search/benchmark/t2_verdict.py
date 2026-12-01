@@ -99,7 +99,9 @@ def gates():
     g["P1_shortcut_reported"] = RD.gates_at(ctx, P, thr_c).get("P1")
     g["F1_wrong_full"] = f1_wrong_full(thr_c)
     f2 = json.loads((T2 / "full" / "f2_full_eval.json").read_text())
-    assert abs(f2["thr_cascade"] - thr_c) <= 1e-9 * max(1.0, abs(thr_c)), "F2 full-path threshold differs"
+    # the same computation on the same background, so the values must be EQUAL; == also holds when both are -inf (a
+    # background too short for 1/day), where the earlier |a - b| test gave nan and failed (stub dry run, 2026-12-01)
+    assert f2["thr_cascade"] == thr_c, f"F2 full-path threshold {f2['thr_cascade']} differs from {thr_c}"
     g["F2_full"] = f2
     k1 = json.loads((T2 / "k1mt_gate.json").read_text())
     g["K1"] = k1["gate_p16"]
