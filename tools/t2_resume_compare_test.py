@@ -21,6 +21,12 @@ A6.12 (review 2): every case's B gets its own s2bg.started and a log tied to A's
   (22) the log's "first started" is not A's -> FAIL   (23) A and B share one .started (one run) -> FAIL
   (24) no box-level resume in the log (step-boundary interruption) -> FAIL   (25) RESUME lines of another stage -> FAIL
   (26) the s2bg done marker missing on BOTH sides -> FAIL   (27) meta.c12.f64_seconds differs -> PASS, listed
+Review 3: every case's B also gets its own log (--b-log): FIRST START tied to B's .started, A's pre-resume BOXLOOP N,
+no RESUME line; then
+  (28) B's log has a RESUME line (B resumed too) -> FAIL   (29) B's FIRST START is not B's .started -> FAIL
+  (30) B's first BOXLOOP N differs from A's pre-resume N -> FAIL   (31) no BOXLOOP in B's log -> FAIL
+  (32) the CLI with --stage k1 -> COMPARE ERROR (exit 2), not compared   (33) the CLI without --b-log -> exit 2
+  (34) the CLI on case (0)'s trees and logs -> PASS (exit 0)
     python3 tools/t2_resume_compare_test.py --tree <real stub tree after s2bg> --work <dir on the same APFS volume>"""
 import argparse
 import hashlib
@@ -55,6 +61,13 @@ def good_log(A, stage="s2bg", before=12, after=7):
             f"[t] T2FRESH RESUME stage {stage} (first started {wall})\n"
             "[t] T2FRESH RESUME skip coh2t_drive.py plan_bg (marked done x)\n"
             f"[t] T2FRESH BOXLOOP bg,twin: {after} boxes left at launch\n")
+
+
+def good_b_log(B, stage="s2bg", n=12):
+    wall = (B / STARTED).read_text().split(maxsplit=1)[1]
+    return (f"[t] T2FRESH FIRST START stage {stage} ({wall})\n"
+            "[t] T2FRESH START coh2t_drive.py plan_bg\n"
+            f"[t] T2FRESH BOXLOOP bg,twin: {n} boxes left at launch\n")
 
 
 GOOD_LOG = good_log
@@ -131,7 +144,7 @@ def at(d, path, fn):
     d[path[-1]] = fn(d[path[-1]])
 
 
-def case(name, mutate, want, reason=None, log=GOOD_LOG, two_runs=True):
+def case(name, mutate, want, reason=None, log=GOOD_LOG, two_runs=True, b_log=good_b_log):
     """want: PASS / FAIL / ERROR; reason: a callable on the result that must hold too. B gets its own .started (two
     runs) and the log, unless given, is tied to A's .started with a box-level resume (A6.12)."""
     w = Path(tempfile.mkdtemp(dir=args.work))
@@ -143,7 +156,7 @@ def case(name, mutate, want, reason=None, log=GOOD_LOG, two_runs=True):
             (B / STARTED).write_text("1924992000.0 2031-01-01 00:00:00")
         mutate(A, B)
         try:
-            r = trc.compare(A, B, "s2bg", log(A) if callable(log) else log)
+            r = trc.compare(A, B, "s2bg", log(A) if callable(log) else log, b_log(B) if callable(b_log) else b_log)
             got = "PASS" if r["passed"] else "FAIL"
         except trc.CompareError as e:
             r, got = dict(error=str(e)), "ERROR"
@@ -303,6 +316,47 @@ case("(27) meta.c12.f64_seconds differs -> PASS, listed with the dropped key", l
                                                                                          edit_box(B, f64(2.5))), "PASS",
      lambda r: any(e["file"] == str(BOX) and "meta.c12.f64_seconds" in e["dropped_keys"]
                    for e in r["equal_not_identical"]))
+case("(28) B's log has a RESUME line (B resumed too) -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and r["interruption"]["a_evidenced"] and r["interruption"]["b_resume_lines"] > 0,
+     b_log=lambda B: good_b_log(B) + "[t] T2FRESH RESUME stage s2bg (first started x)\n")
+case("(29) B's FIRST START is not B's .started -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and r["interruption"]["a_evidenced"] and not r["interruption"]["b_tied_to_tree_b"],
+     b_log=lambda B: good_b_log(B).replace("(2031-", "(2030-"))
+case("(30) B's first BOXLOOP N (11) differs from A's pre-resume N (12) -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and r["interruption"]["a_evidenced"] and not r["interruption"]["b_boxloop_matches_a"],
+     b_log=lambda B: good_b_log(B, n=11))
+case("(31) no BOXLOOP in B's log -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and r["interruption"]["a_evidenced"] and not r["interruption"]["b_boxloop_matches_a"],
+     b_log=lambda B: "".join(l + "\n" for l in good_b_log(B).splitlines() if "BOXLOOP" not in l))
+
+
+def cli(name, argv_fn, want_rc, want_out):
+    """The command line itself (main), on two clones with logs written to files."""
+    w = Path(tempfile.mkdtemp(dir=args.work))
+    try:
+        A, B = w / "A", w / "B"
+        for d in (A, B):
+            subprocess.run(["cp", "-c", "-R", str(T), str(d)], check=True)
+        (B / STARTED).write_text("1924992000.0 2031-01-01 00:00:00")
+        (w / "a.log").write_text(good_log(A))
+        (w / "b.log").write_text(good_b_log(B))
+        r = subprocess.run([sys.executable, str(Path(__file__).with_name("t2_resume_compare.py")),
+                            *argv_fn(w, A, B)], capture_output=True, text=True)
+        ok = r.returncode == want_rc and want_out in (r.stdout + r.stderr)
+        results.append(ok)
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: exit {r.returncode}, "
+              f"{(r.stdout + r.stderr).strip().splitlines()[-1][:160] if (r.stdout + r.stderr).strip() else ''}",
+              flush=True)
+    finally:
+        shutil.rmtree(w)
+
+
+cli("(32) CLI --stage k1 -> COMPARE ERROR, exit 2", lambda w, A, B: ["--stage", "k1", "--resume-log", str(w / "a.log"),
+    "--b-log", str(w / "b.log"), str(A), str(B)], 2, "RESUME COMPARE ERROR")
+cli("(33) CLI without --b-log -> exit 2 (argparse)", lambda w, A, B: ["--stage", "s2bg", "--resume-log",
+    str(w / "a.log"), str(A), str(B)], 2, "--b-log")
+cli("(34) CLI on case (0)'s trees and logs -> PASS, exit 0", lambda w, A, B: ["--stage", "s2bg", "--resume-log",
+    str(w / "a.log"), "--b-log", str(w / "b.log"), str(A), str(B)], 0, "RESUME COMPARE PASS")
 print(f"tree {T}: {r0['files_compared']} files; box {BOX.name} array {FARR}")
 print(f"{sum(results)} passed, {len(results) - sum(results)} failed (of {len(results)})")
 sys.exit(0 if all(results) else 1)

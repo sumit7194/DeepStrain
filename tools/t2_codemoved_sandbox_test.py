@@ -6,6 +6,8 @@ changed (192 files, rc 0) whenever no fsmonitor daemon vouched for them. Both ha
   (a)      code_moved(HEAD) under the profile with fsmonitor off -> [] (no spurious refusal)
   (b)      an untracked .py planted under benchmark/ -> listed
   (c)      a tracked code file modified (one byte appended, restored after) -> listed
+  (d)      an allowlisted tracked file inside the deny list (results/coh2/T_cost.json) modified -> listed (review 3 m-c)
+  (e)      (a) again WITHOUT the fsmonitor override, i.e. under the repo's own config (core.fsmonitor=true here) -> []
 Run at a clean HEAD with no stub running: it writes into the code dirs for a moment.
     primordial_blackhole_search/.venv/bin/python tools/t2_codemoved_sandbox_test.py"""
 import os
@@ -20,6 +22,7 @@ PY = str(PB / ".venv" / "bin" / "python")
 OFF = dict(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.fsmonitor", GIT_CONFIG_VALUE_0="false")
 HEAD = subprocess.run(["git", "-C", str(R), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 ENV = {**os.environ, "T2_SET": "fresh_stub", "T2_TEST": "1", **OFF}
+ENV_REPO = {k: v for k, v in ENV.items() if not k.startswith("GIT_CONFIG_")}     # (e): the repo's own git config
 assert not (PB / "benchmark" / "fresh_stub").exists(), "a stub tree exists (a stub running?): refusing"
 assert not subprocess.run(["git", "-C", str(R), "status", "--porcelain", "--untracked-files=no", "--", "primordial_blackhole_search/benchmark",
                            "primordial_blackhole_search/pbh", "primordial_blackhole_search/scripts", "tools"],
@@ -32,8 +35,8 @@ def report(name, ok, detail):
     print(f"{'ok  ' if ok else 'FAIL'} {name}: {str(detail)[:220]}", flush=True)
 
 
-def boxed(prof, code):
-    return subprocess.run(["sandbox-exec", "-f", prof, PY, "-B", "-c", code], cwd=PB, env=ENV, capture_output=True,
+def boxed(prof, code, env=None):
+    return subprocess.run(["sandbox-exec", "-f", prof, PY, "-B", "-c", code], cwd=PB, env=env or ENV, capture_output=True,
                           text=True)
 
 
@@ -68,6 +71,19 @@ with tempfile.TemporaryDirectory() as td:
                (r.stdout + r.stderr).strip().splitlines()[-1:])
     finally:
         tgt.write_bytes(orig)
+    tgt = PB / "benchmark" / "results" / "coh2" / "T_cost.json"
+    orig = tgt.read_bytes()
+    try:
+        tgt.write_bytes(orig + b"\n")
+        r = boxed(prof, CALL)
+        report("(d) an allowlisted tracked file inside the deny list modified -> listed",
+               "benchmark/results/coh2/T_cost.json" in r.stdout, (r.stdout + r.stderr).strip().splitlines()[-1:])
+    finally:
+        tgt.write_bytes(orig)
+    cfg = subprocess.run(["git", "-C", str(R), "config", "--get", "core.fsmonitor"], capture_output=True, text=True).stdout.strip()
+    r = boxed(prof, CALL, env=ENV_REPO)
+    report(f"(e) code_moved(HEAD) under the profile with the repo's own git config (core.fsmonitor={cfg or 'unset'}) -> []",
+           "RESULT []" in r.stdout, (r.stdout + r.stderr).strip().splitlines()[-1:])
 clean = not subprocess.run(["git", "-C", str(R), "status", "--porcelain", "--untracked-files=no", "--", "tools",
                             "primordial_blackhole_search/benchmark"], capture_output=True, text=True).stdout.strip()
 report("the code dirs are clean again (tracked files unchanged, probe removed)", clean and not probe.exists(),

@@ -136,19 +136,37 @@ def check_grid(path):
         raise RuntimeError(f"grid {Path(path).name}: sha256 {h[:12]} != manifest {str(want)[:12]}")
 
 
-def atomic_write(path, data):
-    """Write-once-safe replace (T2 review 2, MINOR 7): write a temp file beside `path`, fsync it, rename it over `path`,
-    fsync the directory. A power loss leaves the old file or the new one, never a short one."""
+def full_sync(fd):
+    """Flush to stable storage. On macOS os.fsync stops at the drive's write cache; F_FULLFSYNC flushes it (T2 review
+    3, m-d). Where F_FULLFSYNC is missing or refused (another OS, a file system without it), fall back to os.fsync."""
+    import fcntl
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        try:
+            fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+            return
+        except OSError:
+            pass
+    os.fsync(fd)
+
+
+def atomic_write(path, data, tmp=None):
+    """Write-once-safe replace (T2 review 2 MINOR 7, review 3 m-d): write a temp file beside `path` (default
+    `<name>.tmp`; `tmp` keeps a writer's own temp name), full-sync it, rename it over `path`, full-sync the directory.
+    A power loss leaves the old file or the new one, never a short one. `data` is str, bytes, or a callable that
+    writes to the open binary file (e.g. lambda f: np.savez_compressed(f, ...))."""
     path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = Path(tmp) if tmp is not None else path.with_name(path.name + ".tmp")
     with open(tmp, "wb") as f:
-        f.write(data.encode() if isinstance(data, str) else data)
+        if callable(data):
+            data(f)
+        else:
+            f.write(data.encode() if isinstance(data, str) else data)
         f.flush()
-        os.fsync(f.fileno())
+        full_sync(f.fileno())
     os.replace(tmp, path)
     fd = os.open(path.parent, os.O_RDONLY)
     try:
-        os.fsync(fd)
+        full_sync(fd)
     finally:
         os.close(fd)
 

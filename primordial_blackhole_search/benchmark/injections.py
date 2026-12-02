@@ -15,7 +15,6 @@ import csv
 import hashlib
 import io
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -96,13 +95,10 @@ def table(lock=None):
     data = buf.getvalue().encode()
     if DS.FRESH:                  # seed.json first (h, seed, the table's sha256), then the table: both atomic (A6.3, A6.4)
         DS.STATE.mkdir(parents=True, exist_ok=True)      # plan §3: fresh_o3b/state/seed.json (was results/)
-        tmp = SEED_JSON.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)",
-                                       table_sha256=hashlib.sha256(data).hexdigest())))
-        os.replace(tmp, SEED_JSON)
-    tmp = TABLE.with_suffix(".tmp")                       # atomic (A6.4): a table that exists is complete
-    tmp.write_bytes(data)
-    os.replace(tmp, TABLE)
+        DS.atomic_write(SEED_JSON, json.dumps(dict(lock=lock, seed=seed, rule="int(h[:8], 16)",
+                                                   table_sha256=hashlib.sha256(data).hexdigest())),
+                        tmp=SEED_JSON.with_suffix(".tmp"))
+    DS.atomic_write(TABLE, data, tmp=TABLE.with_suffix(".tmp"))   # A6.4, review 3 m-d: a table that exists is complete
     print(f"{len(rows)} injections ({len(rows) // K} per realization) -> {TABLE.name}")
 
 

@@ -38,6 +38,15 @@ Review round 2 (the Bridge's GO 2026-12-02):
   m6'    committed() / tracked_unchanged: a git error raises (it read as 'unchanged')
   m7     atomic_write: a crash before the rename leaves the old file intact; an empty or unparsable step marker and
          an empty .started each give a named STOP (resume) line, not a traceback
+Review round 3 (the Bridge's rulings 2026-12-02); each shown to fail with its fix reverted:
+  n3     a COMMITTED change after the lock to a path the sandbox denies (injections.csv) is listed; an uncommitted
+         one is not (the work tree there cannot be stat'ed in the sandbox)
+  n2     an untracked .py under an allowlisted dir inside the deny list is listed
+  n5     every git call runs with LC_ALL=C
+  n6     a step marker whose sha256 is not a dict, or whose at is not a string -> named STOP (resume)
+  m-c    static: every git / git_ok call in code_moved and tracked_unchanged passes NO_FSMONITOR
+  m-d    atomic_write issues F_FULLFSYNC on the file and the directory (fsync fallback when refused); write_box and
+         the marker-recorded writers go through atomic_write (no bare os.replace left in them)
   n9     publish_y1 skips *.tmp.npz
 Run at a clean HEAD: the stage cases launch t2_fresh.py, whose preamble refuses uncommitted code.
     T2_SET=fresh_stub T2_TEST=1 primordial_blackhole_search/.venv/bin/python tools/t2_a6_test.py"""
@@ -266,6 +275,35 @@ try:
         got = LK.code_moved(h_now)
         check("m5 untracked and ignored code listed, under a state/ dir too (83d7620: only the sandbox's deny list is "
               "excluded); non-code untracked not", got == ["tools/ign.py", "tools/new.py", "tools/state/s.py"], got)
+        # review 3 n3 / n2: a deny list and allowlist planted in the throwaway repo
+        bm = td / "primordial_blackhole_search" / "benchmark"
+        (bm / "state" / "grids").mkdir(parents=True)
+        (bm / "injections.csv").write_text("a\n")
+        (bm / "state" / "keep.txt").write_text("k\n")
+        sh(td, "git", "add", "primordial_blackhole_search")
+        sh(td, "git", "commit", "-qm", "tuning files")
+        h_tun = sh(td, "git", "rev-parse", "HEAD")
+        real_ex, real_al = LK.sandbox_excluded, LK.sandbox_allowed
+        LK.sandbox_excluded = lambda: ["primordial_blackhole_search/benchmark/injections.csv",
+                                       "primordial_blackhole_search/benchmark/state"]
+        LK.sandbox_allowed = lambda: ["primordial_blackhole_search/benchmark/state/grids"]
+        try:
+            (bm / "injections.csv").write_text("b\n")
+            got = LK.code_moved(h_tun)
+            check("n3 an UNCOMMITTED change to a denied path is not listed (its work tree cannot be stat'ed)",
+                  "primordial_blackhole_search/benchmark/injections.csv" not in got, got)
+            sh(td, "git", "commit", "-qam", "tuning edit after the lock")
+            got = LK.code_moved(h_tun)
+            check("n3 a COMMITTED change to a denied path after the lock is listed (tree to tree, full code dirs)",
+                  "primordial_blackhole_search/benchmark/injections.csv" in got, got)
+            (bm / "state" / "grids" / "g.py").write_text("")
+            (bm / "state" / "x.py").write_text("")
+            got = LK.code_moved(h_tun)
+            check("n2 an untracked .py under an allowlisted dir is listed; one elsewhere in the deny list is not",
+                  "primordial_blackhole_search/benchmark/state/grids/g.py" in got
+                  and "primordial_blackhole_search/benchmark/state/x.py" not in got, got)
+        finally:
+            LK.sandbox_excluded, LK.sandbox_allowed = real_ex, real_al
     def lock_repo(*locks):
         """A throwaway repo whose commits each write reports/stepT2_lock.json (None = delete it); returns its path."""
         td = Path(tempfile.mkdtemp())
@@ -476,6 +514,26 @@ try:
     check("M1' no tracked .py / .sh under any path code_moved excludes (the sandbox deny list)", under == [],
           f"{len(LK.sandbox_excluded())} excluded paths; code files under them: {under[:5]}")
     check("M1' code_moved runs git with core.fsmonitor=false", LK.NO_FSMONITOR == ("-c", "core.fsmonitor=false"))
+    import ast
+    tree = ast.parse((BM / "t2_lock.py").read_text())
+    calls, bare = 0, []
+    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("code_moved", "tracked_unchanged")):
+        for c in (n for n in ast.walk(fn) if isinstance(n, ast.Call) and getattr(n.func, "id", None) in ("git", "git_ok")):
+            calls += 1
+            a0 = c.args[0] if c.args else None
+            if not (isinstance(a0, ast.Starred) and getattr(a0.value, "id", None) == "NO_FSMONITOR"):
+                bare.append(f"{fn.name}:{c.lineno}")
+    check("m-c static: every git / git_ok call in code_moved and tracked_unchanged passes *NO_FSMONITOR first",
+          calls >= 4 and bare == [], f"{calls} calls; without it: {bare}")
+    seen = []
+    real_run = LK.subprocess.run
+    LK.subprocess.run = lambda *a, **k: (seen.append(k.get("env")), real_run(*a, **k))[1]
+    try:
+        LK.git("rev-parse", "HEAD")
+    finally:
+        LK.subprocess.run = real_run
+    check("n5 git runs with LC_ALL=C (tracked_unchanged reads git's English text)",
+          bool(seen) and (seen[0] or {}).get("LC_ALL") == "C", [(e or {}).get("LC_ALL") for e in seen])
     # m2: recheck after the child
     TF.LOCK_H, TF.STAGE, TF._SEEN = HEAD, "fg", set()
     calls = []
@@ -526,6 +584,65 @@ try:
         TF._SEEN = set()
         hit, msg = raises(lambda: TF.step(BM / "t2_lock.py", "venv"), "STOP (resume)")
         check(f"m7 a step marker {bad!r} -> named STOP (resume)", hit and "does not parse" in msg, msg)
+    for bad in ('{"sha256": [], "at": "x"}', '{"sha256": {}, "at": 5}'):
+        mk3.write_text(bad)
+        TF._SEEN = set()
+        try:
+            hit, msg = raises(lambda: TF.step(BM / "t2_lock.py", "venv"), "STOP (resume)")
+        except Exception as e:  # noqa: BLE001  (the pre-fix behaviour: a traceback, not a named STOP)
+            hit, msg = False, f"{type(e).__name__}: {e}"
+        check(f"n6 a wrong-typed step marker {bad} -> named STOP (resume)", hit and "does not parse" in msg, msg)
+    mk3.unlink()
+    # review 3 m-d: F_FULLFSYNC on the file and the directory, fsync fallback; writers routed
+    import fcntl
+    fc, fs = [], []
+    real_fcntl, real_fsync = fcntl.fcntl, os.fsync
+    fcntl.fcntl = lambda fd, op, *a: (fc.append(op), real_fcntl(fd, op, *a))[1]
+    os.fsync = lambda fd: (fs.append(fd), real_fsync(fd))[1]
+    try:
+        DS.atomic_write(DS.ROOT / "fs.json", "x")
+        full = [op for op in fc if op == getattr(fcntl, "F_FULLFSYNC", None)]
+        check("m-d atomic_write issues F_FULLFSYNC twice (file, directory), no plain fsync needed",
+              len(full) == 2 and not fs, f"F_FULLFSYNC {len(full)}, fsync {len(fs)}")
+        fc.clear()
+
+        def refuse(fd, op, *a):
+            raise OSError(45, "simulated: F_FULLFSYNC not supported")
+        fcntl.fcntl = refuse
+        DS.atomic_write(DS.ROOT / "fs.json", "y")
+        check("m-d F_FULLFSYNC refused -> os.fsync fallback on file and directory",
+              len(fs) == 2 and (DS.ROOT / "fs.json").read_text() == "y", f"fsync {len(fs)}")
+    finally:
+        fcntl.fcntl, os.fsync = real_fcntl, real_fsync
+        (DS.ROOT / "fs.json").unlink(missing_ok=True)
+    rec = []
+    real_aw = DS.atomic_write
+    DS.atomic_write = lambda path, data, tmp=None: (rec.append((Path(path).name, Path(tmp).name if tmp else None)),
+                                                    real_aw(path, data, tmp))[1]
+    try:
+        bx = DS.ROOT / "box_0000_bg.npz"
+        D.write_box(bx, dict(a=1), dict(x=np.arange(3.0)))
+        z = np.load(bx)
+        ok_box = json.loads(str(z["meta"])) == dict(a=1) and np.array_equal(z["x"], np.arange(3.0))
+    finally:
+        DS.atomic_write = real_aw
+    check("m-d write_box goes through atomic_write (temp name <stem>.tmp.npz kept) and the box reads back",
+          rec == [("box_0000_bg.npz", "box_0000_bg.tmp.npz")] and ok_box, rec)
+    bx.unlink()
+    import ast as _ast
+    routed = {"coh2t_c11true.py": None, "injections.py": None, "oracle_snr.py": None, "fetch.py": "atomic_json",
+              "realbg_cascade.py": "atomic_json", "coh2t_drive.py": ("atomic_json", "write_box"),
+              "y1_bank.py": "submit_bg"}
+    bare = []
+    for f, fns in routed.items():
+        t = _ast.parse((BM / f).read_text())
+        scope = [t] if fns is None else [n for n in _ast.walk(t) if isinstance(n, _ast.FunctionDef)
+                                          and n.name in ((fns,) if isinstance(fns, str) else fns)]
+        assert fns is None or scope, f"{f}: {fns} not found"
+        bare += [f"{f}:{c.lineno}" for sc in scope for c in _ast.walk(sc) if isinstance(c, _ast.Call)
+                 and isinstance(c.func, _ast.Attribute) and c.func.attr == "replace"
+                 and getattr(c.func.value, "id", None) == "os"]
+    check("m-d no bare os.replace left in the marker-recorded writers (all through atomic_write)", bare == [], bare)
     # n9
     y1 = DS.STATE / "y1"
     y1.mkdir(parents=True, exist_ok=True)

@@ -42,9 +42,7 @@ def log(*a):
 
 
 def atomic_json(path, obj):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, indent=1))
-    os.replace(tmp, path)
+    DS.atomic_write(path, json.dumps(obj, indent=1), tmp=path.with_suffix(".tmp"))   # review 3 m-d: full-synced
 
 
 def coincident(t0, t1, n, exclude):

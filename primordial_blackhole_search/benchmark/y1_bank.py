@@ -445,7 +445,7 @@ def submit_bg():
     """T2 A3.4: the bg part of the submission alone (6(a), before any fg exists); its file hashes recorded, write-once."""
     assert not BG_PHASE.exists(), f"{BG_PHASE} exists: write-once"
     sha = _write_bg(SUB)
-    tmp = BG_PHASE.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(sha256=sha), indent=1)); os.replace(tmp, BG_PHASE)
+    DS.atomic_write(BG_PHASE, json.dumps(dict(sha256=sha), indent=1), tmp=BG_PHASE.with_suffix(".tmp"))   # review 3 m-d
     log(f"Y1 BACKGROUND SUBMISSION WRITTEN ({len(sha)} slides)")
 
 

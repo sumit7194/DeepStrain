@@ -4,10 +4,11 @@ The step-4 commit ADDS reports/stepT2_lock.json (plan §3): {"p": 16, "l_max": 1
 "venv_sha256": <python benchmark/t2_lock.py venv>, "code": {...}}.
   lock_commit()        the commit that added it (exactly one), from git history; the test stub names it in T2_STUB_LOCK
   check_content(h)     its p, l_max and 24 GPS equal the registered p16 / L128 and the fresh manifest's test list
-  code_moved(h)        under the code dirs: ANY tracked file changed between h and HEAD or uncommitted, and any
-                       untracked or ignored .py / .sh; outside the fresh tree (DS.ROOT) and outside the paths the fresh
-                       sandbox denies (dataset.TUNING, minus the allowlist, which stays checked); git runs with
-                       core.fsmonitor=false; must be empty; a git error raises
+  code_moved(h)        under the code dirs, outside the fresh tree (DS.ROOT): ANY tracked file changed between h and
+                       HEAD (committed; the whole code dirs, the sandbox's deny list included); and, in the work tree,
+                       outside the paths the fresh sandbox denies (dataset._TUN) plus the allowlist inside them
+                       (dataset._OK, _OK_DIRS): any tracked file uncommitted, any untracked or ignored .py / .sh;
+                       git runs with core.fsmonitor=false and LC_ALL=C; must be empty; a git error raises
   venv_moved(h)        the venv's package list differs from the lock's venv_sha256 (review note (e)): must be empty
 REPO is a module variable so a test can point it at a throwaway repository.
 """
@@ -28,7 +29,8 @@ P, L_MAX = 16, 128
 
 
 def git(*a):
-    return subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, text=True)
+    """LC_ALL=C: tracked_unchanged reads git's English 'did not match' (review 3 n5)."""
+    return subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
 
 
 def git_ok(*a):
@@ -86,19 +88,21 @@ def sandbox_allowed():
 
 
 def code_moved(h):
-    """Under the code dirs: any TRACKED file (any kind) that differs between h and HEAD or is uncommitted, and any
-    untracked or ignored .py / .sh; outside the fresh tree and outside the paths the sandbox denies (the allowlist
-    inside them stays checked). Step 6's registered commits live under DS.ROOT, so they are not code moves."""
+    """Under the code dirs, outside the fresh tree: any TRACKED file (any kind) that differs between h and HEAD,
+    the sandbox's deny list included; and in the work tree, outside the deny list plus the allowlist inside it: any
+    tracked file uncommitted, any untracked or ignored .py / .sh. Step 6's registered commits live under DS.ROOT,
+    so they are not code moves."""
     root = os.path.relpath(DS.ROOT, DS.B.parent.parent) + "/"   # the fresh root's path inside any checkout of this repo
     spec = [*CODE_DIRS, *(f":(exclude){p}" for p in sandbox_excluded())]
-    names = set()
-    for paths in (spec, sandbox_allowed()):
+    # tree to tree: no file is stat'ed, so the FULL code dirs, deny list included (review 3 n3: a committed change to
+    # manifest.json, injections.csv or a tuning result after the lock must refuse)
+    names = set(git_ok(*NO_FSMONITOR, "diff", "--no-renames", "--name-only", h, "HEAD", "--", *CODE_DIRS).splitlines())
+    for paths in (spec, sandbox_allowed()):         # the work tree is stat'ed: outside the deny list, plus the allowlist
         if paths:
-            names |= set(git_ok(*NO_FSMONITOR, "diff", "--no-renames", "--name-only", h, "HEAD", "--", *paths).splitlines())
             names |= set(git_ok(*NO_FSMONITOR, "diff", "--no-renames", "--name-only", "HEAD", "--", *paths).splitlines())
-    for flags in (("--others", "--exclude-standard"), ("--others", "--ignored", "--exclude-standard")):
-        names |= {s for s in git_ok(*NO_FSMONITOR, "ls-files", *flags, "--", *spec).splitlines()
-                  if s.endswith(CODE_SUFFIX)}
+            for flags in (("--others", "--exclude-standard"), ("--others", "--ignored", "--exclude-standard")):
+                names |= {s for s in git_ok(*NO_FSMONITOR, "ls-files", *flags, "--", *paths).splitlines()
+                          if s.endswith(CODE_SUFFIX)}
     return sorted(n for n in names if n and not n.startswith(root))
 
 

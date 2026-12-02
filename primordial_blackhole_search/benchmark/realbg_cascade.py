@@ -60,7 +60,7 @@ def log(msg):
 
 
 def atomic_json(path, obj):
-    tmp = path.with_suffix(".tmp"); tmp.write_text(json.dumps(obj)); os.replace(tmp, path)
+    DS.atomic_write(path, json.dumps(obj), tmp=path.with_suffix(".tmp"))      # review 3 m-d: full-synced
 
 
 # ------------------------------------------------------------------ templates (unchanged since the probe)

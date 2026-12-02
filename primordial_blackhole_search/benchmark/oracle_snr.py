@@ -8,7 +8,6 @@ Writes benchmark/results/oracle_snr.csv when all segments are done.
 import csv
 import hashlib
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -46,7 +45,7 @@ def main():
         if (ck.exists() and json.loads(ck.read_text()).get("table_sha256") == tag) or not all((DS.DATA / f"{d}_{g}.npy").exists() for d in ("H1", "L1")):
             continue
         res = segment(g, [r for r in rows if r["segment"] == g])
-        tmp = ck.with_suffix(".tmp"); tmp.write_text(json.dumps({"table_sha256": tag, **res})); os.replace(tmp, ck)
+        DS.atomic_write(ck, json.dumps({"table_sha256": tag, **res}), tmp=ck.with_suffix(".tmp"))   # review 3 m-d
         print(g, "done", len(res), flush=True)
     cks = [json.loads(p.read_text()) for p in CK.glob("*.json")]
     done = {int(k): v for c in cks if c.get("table_sha256") == tag for k, v in c.items() if k != "table_sha256"}

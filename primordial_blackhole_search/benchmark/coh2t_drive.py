@@ -100,9 +100,7 @@ Y1_BIN, Y1_WIN, Y1_CROP = 256, 64 * FS, C.WHITEN_CROP_SEC * FS
 
 def atomic_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj))
-    os.replace(tmp, path)
+    DS.atomic_write(path, json.dumps(obj), tmp=path.with_suffix(".tmp"))      # review 3 m-d: full-synced
 
 
 def log(msg):
@@ -1934,9 +1932,9 @@ def box_record(box, tid, l_max, kind, cs, res, t0):
 
 
 def write_box(out, meta, arrs):
-    tmp = out.with_name(out.stem + ".tmp.npz")
-    np.savez_compressed(tmp, meta=json.dumps(meta), **arrs)
-    os.replace(tmp, out)
+    """Atomic and full-synced (review 3 m-d: step markers vouch for box outputs); the temp name stays <stem>.tmp.npz."""
+    DS.atomic_write(out, lambda f: np.savez_compressed(f, meta=json.dumps(meta), **arrs),
+                    tmp=out.with_name(out.stem + ".tmp.npz"))
 
 
 def c12_dir(l_max):

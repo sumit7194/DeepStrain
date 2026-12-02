@@ -145,9 +145,7 @@ def main(mode):
         res["registered_prediction_4se"] = bool(all(res[f"{d}_true"]["z"] >= 4 for d in ("H1", "L1")))
     else:
         res["passed"] = bool(all(res[f"{d}_true"]["within_3se"] for d in ("H1", "L1")))
-    tmp = out_f.with_suffix(".tmp")                       # atomic (A6.4): an output that exists is complete
-    tmp.write_text(json.dumps(res, indent=1, default=float))
-    os.replace(tmp, out_f)
+    DS.atomic_write(out_f, json.dumps(res, indent=1, default=float), tmp=out_f.with_suffix(".tmp"))   # A6.4, review 3 m-d
     print(json.dumps({k: v for k, v in res.items() if k != "rows"}, indent=1, default=float))
 
 

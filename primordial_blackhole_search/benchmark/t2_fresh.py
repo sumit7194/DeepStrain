@@ -113,7 +113,8 @@ def step(*args, once=(), outs=(), done=None, check=None):
     if mk.exists():
         try:
             rec = json.loads(mk.read_text())
-            rec["sha256"], rec["at"]
+            if not (isinstance(rec["sha256"], dict) and isinstance(rec["at"], str)):   # review 3 n6: a wrong-typed marker
+                raise TypeError("sha256 is not a dict or at is not a string")             # gives the named STOP too
         except (ValueError, KeyError, TypeError) as e:
             raise SystemExit(f"STOP (resume): step {label!r}: its done marker {mk.name} is empty or does not parse "
                              f"({type(e).__name__}); inspect it, nothing is re-run over it (A6.4)") from None
@@ -311,6 +312,7 @@ def main():
     if not st.exists():
         MARK.mkdir(parents=True, exist_ok=True)
         DS.atomic_write(st, f"{time.time()} {time.strftime('%Y-%m-%d %H:%M:%S')}")
+        log(f"FIRST START stage {stage} ({started_at(stage)[1]})")     # review 3 m-b: ties a log to its tree's .started
     else:
         log(f"RESUME stage {stage} (first started {started_at(stage)[1]})")
     T2 = DS.RESULTS / "coh2t" / "t2"
