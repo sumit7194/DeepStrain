@@ -328,6 +328,18 @@
         the sandbox, right after s2bg, not under the real run's load.
     - Trees deleted: 26.91 -> 37.72 GB free.
 
+20. **Known weakness, not changed before the lock (the Bridge's ruling (a), 2026-12-02): not every resumable output is
+    flushed to disk.** Review 3's m-d routed marker-recorded and write-once outputs through the full-synced write. Outputs
+    skipped because the file exists, or because of a step marker that records no hash, still use a plain rename, and
+    three writers use no temp file: `coh2c_local.prep`, `coh2t_reduce.reduce`, `coh2t_drive.n1`. My miss: I scoped m-d
+    to the first kind and did not enumerate the second.
+    - **Effect:** only a power cut or panic within seconds of a write. Short files fail loudly. A raw `.npy` of the right
+      length with an unwritten tail would be silent; judged very unlikely on APFS, not measured.
+    - **Why not fixed in code:** it would change the frozen code after attempt 17 and cost about a day for a fault that
+      A6.13's procedure covers (machine-detected reboot, read-only list, recompute).
+    - **Follow-up after the run, option (b):** route every writer in `ops/t2_write_sites.json` classed LISTED through
+      `dataset.atomic_write`, each with a test.
+
 ## Desk pass: every assert and hard failure reachable from `t2_verdict.gates()` and `verdict()` (the Bridge, after attempt 8)
 
 (a) = a real gate or integrity check; it keeps failing closed. (b) = it assumes a property of real data that the stub
