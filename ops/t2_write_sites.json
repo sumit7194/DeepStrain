@@ -1,0 +1,1086 @@
+{
+ "at": "11206dd (unchanged since)",
+ "sites": {
+  "coh2t_drive:atomic_json": {
+   "W": [
+    103
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:_fg_candidates": {
+   "W": [],
+   "E": [
+    188
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_drive:plan": {
+   "W": [
+    258
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:_write_plan": {
+   "W": [
+    282
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:plan_bg": {
+   "W": [
+    303
+   ],
+   "E": [
+    292
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:grid": {
+   "W": [
+    472,
+    473
+   ],
+   "E": [
+    442,
+    445
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:chunk": {
+   "W": [
+    515,
+    516,
+    528,
+    529,
+    542,
+    543
+   ],
+   "E": [
+    522
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:kernel": {
+   "W": [
+    615,
+    616
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:twinexact": {
+   "W": [
+    670
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k1gen": {
+   "W": [
+    726,
+    727
+   ],
+   "E": [
+    721
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:k1gen_all": {
+   "W": [],
+   "E": [
+    733,
+    738
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_drive:k1precheck": {
+   "W": [
+    763
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k1perfect": {
+   "W": [
+    827
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k1diag": {
+   "W": [
+    904
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k2select": {
+   "W": [
+    960
+   ],
+   "E": [
+    918
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:k2gates": {
+   "W": [
+    985
+   ],
+   "E": [
+    980
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k2prep": {
+   "W": [
+    1009,
+    1010,
+    1012
+   ],
+   "E": [
+    1000
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:k2run": {
+   "W": [
+    1052
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:n1": {
+   "W": [
+    1094
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:n1_preflight": {
+   "W": [
+    1126
+   ],
+   "E": [
+    1112,
+    1117
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:ci_series": {
+   "W": [
+    1197,
+    1198
+   ],
+   "E": [
+    1152
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:checki": {
+   "W": [
+    1257,
+    1258
+   ],
+   "E": [
+    1224
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:checki_eval": {
+   "W": [
+    1285
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:gridstats": {
+   "W": [
+    1302
+   ],
+   "E": [
+    1296
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:c19check": {
+   "W": [
+    1398
+   ],
+   "E": [
+    1365
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:prepseries": {
+   "W": [],
+   "E": [
+    1408,
+    1412
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_drive:hashseries": {
+   "W": [
+    1425
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:vseries": {
+   "W": [],
+   "E": [
+    1448
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_drive:vone": {
+   "W": [
+    1460,
+    1461
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_drive:todo_boxes": {
+   "W": [],
+   "E": [
+    1805
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_drive:run": {
+   "W": [
+    1887
+   ],
+   "E": [
+    1827,
+    1845,
+    1875
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:write_box": {
+   "W": [
+    1936,
+    1936
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:c12_float64": {
+   "W": [
+    1960,
+    1990,
+    1991
+   ],
+   "E": [],
+   "class": "flushed (box records); C12_STOP LISTED",
+   "why": "the f32 / f64_breach records through write_box; C12_STOP by write_text, a sticky stop never removed"
+  },
+  "coh2t_drive:c12arb": {
+   "W": [
+    2028
+   ],
+   "E": [
+    2008
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:calib": {
+   "W": [
+    2045
+   ],
+   "E": [
+    2037
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_drive:status": {
+   "W": [],
+   "E": [
+    2054
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_drive:golden": {
+   "W": [
+    2121,
+    2136
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2c_local:write": {
+   "W": [
+    77
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2c_local:prep": {
+   "W": [
+    361,
+    362,
+    363
+   ],
+   "E": [],
+   "class": "LISTED unless its recorded hash matches",
+   "why": "series_sha256.json, recomputed by the lister"
+  },
+  "coh2c_local:load_ww": {
+   "W": [],
+   "E": [
+    373,
+    373
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2c_local:tovh": {
+   "W": [],
+   "E": [
+    732
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2c_local:cost": {
+   "W": [],
+   "E": [
+    886,
+    891
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t:write": {
+   "W": [
+    36
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_reduce:box_files": {
+   "W": [],
+   "E": [
+    89
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_reduce:reduce": {
+   "W": [
+    142
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_reduce:load_red": {
+   "W": [],
+   "E": [
+    148
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_reduce:k2eval": {
+   "W": [],
+   "E": [
+    332
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_reduce:evaluate": {
+   "W": [
+    404
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_full:shortcut_scale": {
+   "W": [],
+   "E": [
+    73
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_full:prep": {
+   "W": [
+    122,
+    123,
+    125,
+    128
+   ],
+   "E": [
+    111
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_full:run": {
+   "W": [
+    143
+   ],
+   "E": [
+    136,
+    140,
+    145
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_full:_run": {
+   "W": [
+    195,
+    196
+   ],
+   "E": [
+    159,
+    173
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "coh2t_full:reduce": {
+   "W": [
+    263
+   ],
+   "E": [
+    252
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_full:parity": {
+   "W": [
+    296
+   ],
+   "E": [
+    278,
+    280
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_full:evaluate": {
+   "W": [
+    338
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_c11true:main": {
+   "W": [
+    148
+   ],
+   "E": [
+    93,
+    98
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_k1mt:<module>": {
+   "W": [],
+   "E": [
+    43
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_k1mt:make_plan": {
+   "W": [
+    109
+   ],
+   "E": [
+    101
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_k1mt:balance": {
+   "W": [
+    181
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_k1mt:remaining": {
+   "W": [],
+   "E": [
+    195
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "coh2t_k1mt:pilotclean": {
+   "W": [
+    216
+   ],
+   "E": [
+    208
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "coh2t_k1mt:size": {
+   "W": [
+    245
+   ],
+   "E": [
+    229
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_k1mt:gate": {
+   "W": [
+    293
+   ],
+   "E": [
+    258,
+    292
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "realbg_cascade:atomic_json": {
+   "W": [
+    63
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "realbg_cascade:make_templates": {
+   "W": [
+    98,
+    98
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:load_templates": {
+   "W": [],
+   "E": [
+    104
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:detect_gates": {
+   "W": [
+    120
+   ],
+   "E": [
+    115
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "realbg_cascade:process_series": {
+   "W": [
+    196,
+    196
+   ],
+   "E": [
+    182
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:caught_bg": {
+   "W": [
+    222
+   ],
+   "E": [
+    221
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "realbg_cascade:caught": {
+   "W": [
+    243
+   ],
+   "E": [
+    230
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "realbg_cascade:fg_segment": {
+   "W": [
+    306
+   ],
+   "E": [
+    271
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:g3": {
+   "W": [
+    345,
+    363,
+    365
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:g3_merge": {
+   "W": [
+    370
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:survive_cached": {
+   "W": [
+    435,
+    435
+   ],
+   "E": [
+    430
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_cascade:combine": {
+   "W": [
+    552
+   ],
+   "E": [
+    511,
+    528
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "realbg_drive:<module>": {
+   "W": [],
+   "E": [
+    22,
+    25,
+    29,
+    32,
+    35,
+    37,
+    40,
+    42,
+    47
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "y1_bank:atomic_npz": {
+   "W": [
+    88,
+    88
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "y1_bank:noise_segment": {
+   "W": [
+    208,
+    210
+   ],
+   "E": [
+    185,
+    196
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "y1_bank:fgwin": {
+   "W": [
+    343
+   ],
+   "E": [],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "y1_bank:load_windows": {
+   "W": [],
+   "E": [
+    352
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "y1_bank:fg": {
+   "W": [
+    379,
+    379
+   ],
+   "E": [
+    367
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "y1_bank:fgloop": {
+   "W": [],
+   "E": [
+    397
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "y1_bank:write_sub": {
+   "W": [
+    418,
+    422
+   ],
+   "E": [],
+   "class": "LISTED unless its recorded hash matches",
+   "why": "fg_r*.csv listed; bg_k*.csv against bg_phase.json, recomputed by the lister"
+  },
+  "y1_bank:_write_bg": {
+   "W": [],
+   "E": [
+    438
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "y1_bank:submit_bg": {
+   "W": [
+    448
+   ],
+   "E": [
+    446
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "y1_bank:submit": {
+   "W": [],
+   "E": [
+    453,
+    460
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "y1_bank:golden": {
+   "W": [
+    568
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "y1_fgdrive:<module>": {
+   "W": [],
+   "E": [
+    21,
+    24
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "oracle_snr:main": {
+   "W": [
+    48,
+    59
+   ],
+   "E": [
+    45,
+    45,
+    50
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "injections:table": {
+   "W": [
+    98,
+    101
+   ],
+   "E": [
+    66
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "fetch:atomic_json": {
+   "W": [
+    45
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "fetch:discover": {
+   "W": [
+    81
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "fetch:alert": {
+   "W": [
+    90
+   ],
+   "E": [],
+   "class": "alert file",
+   "why": "a message to the Bridge's inbox; read by nothing"
+  },
+  "fetch:download": {
+   "W": [],
+   "E": [
+    113,
+    117,
+    119,
+    122,
+    131
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "fetch:fetch_one": {
+   "W": [
+    155,
+    156
+   ],
+   "E": [],
+   "class": "LISTED unless its recorded hash matches",
+   "why": "manifest.json sha256, recomputed by the lister"
+  },
+  "fetch:fresh_init": {
+   "W": [
+    169
+   ],
+   "E": [
+    165
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "fetch:fetch": {
+   "W": [
+    208,
+    215,
+    215
+   ],
+   "E": [
+    179,
+    187,
+    192,
+    210
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2t_queue_L128:<module>": {
+   "W": [],
+   "E": [
+    67
+   ],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "evaluate:read_triggers": {
+   "W": [],
+   "E": [
+    47
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "evaluate:background": {
+   "W": [],
+   "E": [
+    94
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "evaluate:main": {
+   "W": [
+    149
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "lowmem_psd:check": {
+   "W": [
+    106
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "t2_fresh:step": {
+   "W": [],
+   "E": [
+    113,
+    121,
+    127,
+    130
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "t2_fresh:write_marker": {
+   "W": [
+    153
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "t2_fresh:publish_y1": {
+   "W": [
+    197
+   ],
+   "E": [
+    196
+   ],
+   "class": "LISTED",
+   "why": "plain temp + rename, or no temp file; on the power-loss list"
+  },
+  "t2_fresh:done": {
+   "W": [
+    206
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "t2_fresh:oracle_complete": {
+   "W": [],
+   "E": [
+    254
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "t2_fresh:verify_data": {
+   "W": [],
+   "E": [
+    272
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "t2_fresh:main": {
+   "W": [
+    314
+   ],
+   "E": [
+    301,
+    304,
+    306,
+    312,
+    335,
+    358
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "t2_verdict:verdict_inputs": {
+   "W": [],
+   "E": [
+    50
+   ],
+   "class": "guard only",
+   "why": "existence test or directory scan, no write; the files it guards are classified at their writer"
+  },
+  "t2_verdict:gates": {
+   "W": [
+    180
+   ],
+   "E": [
+    126,
+    164,
+    164
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "t2_verdict:verdict": {
+   "W": [
+    250
+   ],
+   "E": [
+    216
+   ],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  },
+  "coh2c_verify:box": {
+   "W": [
+    119
+   ],
+   "E": [],
+   "class": "not run by step 6",
+   "why": "no t2_fresh command reaches it"
+  },
+  "dataset:atomic_write": {
+   "W": [
+    159,
+    166
+   ],
+   "E": [],
+   "class": "flushed",
+   "why": "dataset.atomic_write"
+  }
+ }
+}
