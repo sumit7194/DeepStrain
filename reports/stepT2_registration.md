@@ -905,11 +905,26 @@ injection design or prediction. All changes are in code frozen at the step-4 com
 
 **The resume control** (`tools/t2_resume_compare.py` **at commit 3759fac**; A6.11's rules 1–10 stand, with these
 additions):
-- **Rule 1 adds one dropped key, `f64_seconds`.** Its only writer is `coh2t_drive.py:1986`, in the C12 float64
-  arbitration record of a box's `meta`: `f64_seconds=round(time.time() - t0, 1)`, the wall-clock time of the float64
-  re-run, and nothing else. Without the drop, any C12 arbitration in an s2bg box makes the comparison FAIL, and a known
-  false alarm trains everyone to wave FAILs through. A new writer of the key name in a data file requires re-validating
-  rule 1, as for `at` and `adopted`.
+- **Rule 1 adds one dropped key, `f64_seconds`.** `git grep -n f64_seconds` at 847ab41 (every file but `*.out`; no
+  key name built dynamically) finds exactly two writers.
+  - `coh2t_drive.py:1986`, in `c12_float64`, the C12 float64 arbitration record (`meta["c12"]`) of a box:
+    `f64_seconds=round(time.time() - t0, 1)`, with `t0 = time.time()` at the start of `c12_float64`
+    (coh2t_drive.py:1963). This is the wall-clock time of the float64 re-run, and nothing else.
+  - `coh2t_c12_silent.py:177`, in its `decsg_all` mode: `f64_seconds=sec`, where `sec` is the third value returned
+    by `recompute_f64` (coh2t_c12_silent.py:78-101), `round(time.time() - t0, 1)`. Here `t0 = time.time()` is taken
+    just before `D.chunk(...)`, so `sec` is the wall-clock time of the input regeneration plus the float64 re-run, and
+    nothing else.
+  - The second writer cannot reach a tree the resume control compares, on three counts:
+    - it writes only `box_<tid>_dec_sg.npz`, a dec_sg box, and the s2bg stage scores only bg, twin and allen_* (its
+      dec_sg boxes are scored in the fg stage, t2_fresh.py:371-375);
+    - no t2_fresh stage runs it;
+    - it is not a step-6 module (`tools/t2_paths_test.py` STEP6), and no step-6 module imports it. Only
+      `coh2t_c12_b4.py` and `coh2t_c12_tie.py` do, and neither is step-6.
+  - Without the drop, any C12 arbitration in an s2bg box makes the comparison FAIL, and a known false alarm trains
+    everyone to wave FAILs through. A new writer of the key name in a data file requires re-validating rule 1, as for
+    `at` and `adopted`.
+  - *(Correction to the first draft, a27ace1: it called coh2t_drive.py:1986 the "only writer". The Bridge's git grep
+    found the second writer.)*
 - **Rule 3 is tightened.** The compared stage's own done marker must exist on BOTH sides. "Neither" now fails, because
   two trees that stopped at the same point would otherwise pass.
 - **Rule 8 is tightened.** The evidence of interruption must come from tree A's own run:
