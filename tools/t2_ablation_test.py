@@ -16,6 +16,9 @@ import numpy as np
 BM = Path(__file__).resolve().parent.parent / "primordial_blackhole_search" / "benchmark"
 sys.path.insert(0, str(BM))
 assert os.environ.get("T2_SET") == "fresh_stub" and os.environ.get("T2_TEST") == "1", "run in the test stub"
+import dataset as DS  # noqa: E402
+
+assert not DS.ROOT.exists(), f"{DS.ROOT} exists (another stub run?): refusing to run"
 import coh2t_reduce as RD  # noqa: E402
 import t2_verdict as V  # noqa: E402
 
@@ -59,5 +62,9 @@ case("(2) full = shortcut -> nothing (control)", 1.0,
      and a["dR_ci90"] == [0.0, 0.0])
 case("(3) full = 0.95 x shortcut -> detected, other sign", 0.95,
      lambda a: a["discordant_short_only"] > 0 and a["discordant_full_only"] == 0 and a["dR_point"] < 0)
+for d in sorted((p for p in [DS.ROOT, *DS.ROOT.rglob("*")] if p.is_dir()), key=lambda p: -len(p.parts)):
+    d.rmdir()                     # the imports create EMPTY state dirs only; rmdir refuses anything non-empty
+results.append(not DS.ROOT.exists())
+print(f"{'ok  ' if results[-1] else 'FAIL'} the empty stub dirs the imports create are removed")
 print(f"{sum(results)} passed, {len(results) - sum(results)} failed (of {len(results)})")
 sys.exit(0 if all(results) else 1)
