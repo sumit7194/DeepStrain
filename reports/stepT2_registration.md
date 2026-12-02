@@ -1021,3 +1021,142 @@ injection design or prediction. All changes are in code frozen at the step-4 com
   - n8: code_moved refreshes `.git/index`, so it is not strictly read-only;
   - n9: a kill between a box's last write and its refs unlink leaves leftover refs, a spurious FAIL, never a wrong
     PASS.
+
+### A6.13 Reboot detection and the power-loss list (the Bridge's ruling (a), 2026-12-02; append-only; DRAFT, pre-data)
+
+**What was found (2026-12-02, before the step-4 commit).** A6.12's full-synced write covers every marker-recorded and
+write-once output. It does not cover outputs a resumed run skips merely because the file exists, or because a step
+marker that records no output hash exists. After a power cut or kernel panic such a file can be short, empty, or (a raw
+`.npy`) of the right length with an unwritten tail. A pause, and an ordinary kill, do not cause this. The frozen code is
+not changed. A6.12 stands, and its list of writers was never claimed to be every writer.
+
+**The ruling.** Lock the code as it is; detect the event by machine; list what it could have damaged; recompute the list.
+Routing every writer through the full-synced write is a follow-up after the run (packet, known weaknesses).
+
+**Tools, outside the frozen code dirs, in `ops/` at commit eaaff7691d503afaee3221f3f8e83bee7eb7c0e6** (hashed in the lock; imported by no stage):
+`ops/t2_launch.sh`, `ops/t2_powerloss.py`, `ops/t2_write_sites.json`, with tests and revert records. The existing wrapper
+`tools/guarded_launch.sh` is inside the frozen dirs, so it is not edited; `ops/t2_launch.sh` runs before it.
+
+1. **Every fresh O3b stage is launched through `ops/t2_launch.sh <stage> <hash>`.** It refuses (exit 8, nothing launched)
+   before the launch guard when a rule below fails, or when `ops/` has uncommitted changes.
+2. **Boot record.** Each launch appends the boot session (`kern.bootsessionuuid` and `kern.boottime`) to
+   `fresh_o3b/state/powerloss/boot.jsonl`, full-synced, before the stage starts.
+3. **Refusal.** A launch is refused when the last record is of another boot session, or its boottime differs by more than
+   120 s, whichever stage it was. `kern.bootsessionuuid` is the identity; the 120 s tolerance is there because a clock
+   step can move `kern.boottime` without a reboot (defensive; not measured here). It is lifted only by a list file for
+   exactly that pair of boots, and only when every listed file is gone, rewritten since, or kept by a ruling file naming
+   it. It covers power cuts, panics and ordinary reboots alike.
+4. **Launches around the wrapper.** A stage with a `.started` file but no boot record refuses. *Limit:* a re-launch of an
+   already recorded stage around the wrapper is not detected.
+5. **The list** (`ops/t2_powerloss.py list`, read-only on every output, write-once per boot pair): every file under the
+   fresh root with mtime in the window is listed, unless it is *flushed* (written through `dataset.atomic_write`),
+   *hashed* (its recorded sha256 is recomputed by the lister and matches, and the record is itself a flushed file), or a
+   `*.tmp*` leftover. **A file no rule names is listed as UNKNOWN**, so the default is to list.
+   - A hash that is recorded but not recomputed does not exempt. The hashes used are manifest.json (strain),
+     series_sha256.json (series) and bg_phase.json (the Y1 background files).
+   - A done marker that vouches for unflushed data (`state/coh2t/full/done_*`) is listed with it.
+   - **The window** is 15 minutes before the last log line of the last recorded launch, and everything after it. The last
+     log line is the log's mtime, or, if something wrote to the log after the reboot, its newest dated stamp from before.
+6. **Removal is the Bridge's to authorise** (A6.4). Each line names mtime, size, the module that rebuilds the file and the
+   skip guards (markers) that must go with it; without those a resume would skip the rebuild. `C12_STOP` is listed and
+   never removed. Files the Bridge keeps go in `rulings_<pair>.json`.
+7. **Why a rebuild is expected to be safe, and what shows it.** Each listed output is computed from hashed or flushed
+   inputs and fixed seeds, and anything computed from it before the cut used the in-memory copy, not the damaged one.
+   - Shown: s2bg run twice on the stub gives 0 differing arrays (attempt 17's compare). Attempts 12 and 17 agree on every
+     shared verdict field except the commit hash (47 of 47, stub inputs).
+   - NOT shown: bit-identical rebuilds of full-size Y1-bg on MPS. A rebuild that differs at the csv's printed precision
+     trips `submit`'s A3.4 identity assert: loud, and then a question for the Bridge.
+
+**Outputs under the fresh root (first matching row; the tool's own table).**
+
+| File | Status | Writer or hash record | Rebuilt by | Guards removed with it |
+|---|---|---|---|---|
+| `state/powerloss/*` | exempt: flushed | this tool | — | — |
+| `manifest.json` | exempt: flushed | fetch.atomic_json | — | — |
+| `data/*.npy` | exempt if its hash matches, else **listed** | manifest.json sha256 (also re-hashed before use by t2_fresh.verify_data at inject) | fetch.py fetch (stage fetch) | manifest.json: the unit's sha256 entry, `state/t2_fresh/fetch` |
+| `data/*` | **listed** | curl partial download: fetch checks size growth, not content, before hdf5 asserts | fetch.py fetch (stage fetch) | — |
+| `injections.csv` | exempt: flushed | injections.table; seed.json holds its sha256, checked at every stage start | — | — |
+| `state/seed.json` | exempt: flushed | injections.table | — | — |
+| `state/fetch_state.json` | exempt: flushed | fetch.atomic_json | — | — |
+| `state/y1/noise_*.npz` | **listed** | y1_bank.atomic_npz (:88) | y1_bank.py noise (stage y1bg) | `state/t2_fresh/steps/y1bg/y1_bank.py__noise.json`, `state/t2_fresh/y1bg` |
+| `state/y1/ckpt_noise_*.npz` | **listed** | y1_bank.atomic_npz (:88) | y1_bank.py noise (stage y1bg) | — |
+| `state/y1/win_*.npz` | **listed** | y1_bank.atomic_npz (:88) | y1_fgdrive.py (stage fg) | — |
+| `state/y1/fg_*.json` | **listed** | y1_bank.fg (:379) | y1_fgdrive.py (stage fg) | `state/t2_fresh/steps/fg/y1_fgdrive.py.json`, `state/t2_fresh/fg` |
+| `results/y1_bins/noise_*.npz` | **listed** | t2_fresh.publish_y1 (copy) | re-publish (stage y1bg) | `state/t2_fresh/y1bg` |
+| `results/y1_bins/fg_*.json` | **listed** | t2_fresh.publish_y1 (copy) | re-publish (stage fg, re-launched) | `state/t2_fresh/fg` |
+| `submissions/y1/bg_phase.json` | exempt: flushed | y1_bank.submit_bg | — | — |
+| `submissions/y1/bg_k*.csv` | exempt if its hash matches, else **listed** | submissions/y1/bg_phase.json sha256 | y1_bank.py submit_bg (stage y1bg) | `submissions/y1/bg_phase.json`, `state/t2_fresh/steps/y1bg/y1_bank.py__submit_bg.json`, `state/t2_fresh/y1bg` |
+| `submissions/y1/fg_r*.csv` | **listed** | y1_bank.write_sub (:422) | y1_bank.py submit (stage fg) | `state/t2_fresh/steps/fg/y1_bank.py__submit.json` |
+| `state/realbg/gates_*.json` | exempt: flushed | realbg_cascade.atomic_json | — | — |
+| `state/realbg/caught*.json` | exempt: flushed | realbg_cascade.atomic_json | — | — |
+| `state/coh2c/ww_*.npy` | exempt if its hash matches, else **listed** | results/coh2t/series_sha256.json | coh2t_drive.py prepseries (stage s2bg, or fg's rebuild) | `state/coh2c/rows_<same tag>.json`, `state/t2_fresh/steps/<stage>/coh2t_drive.py__prepseries.json` |
+| `state/coh2c/wsnip_*.npy` | exempt if its hash matches, else **listed** | results/coh2t/series_sha256.json | coh2t_drive.py prepseries | `state/coh2c/rows_<same tag>.json`, `state/t2_fresh/steps/<stage>/coh2t_drive.py__prepseries.json` |
+| `state/coh2c/rows_*.json` | exempt if its hash matches, else **listed** | results/coh2t/series_sha256.json | coh2t_drive.py prepseries | `state/t2_fresh/steps/<stage>/coh2t_drive.py__prepseries.json` |
+| `results/coh2t/series_sha256.json` | exempt: flushed | coh2t_drive.atomic_json | — | — |
+| `state/coh2t/kern/*.npz` | **listed** | coh2t_drive.kernel (:616) | coh2t_drive.py prepseries | `state/t2_fresh/steps/<stage>/coh2t_drive.py__prepseries.json` |
+| `state/coh2t/v/*.npz` | **listed** | coh2t_drive.vone (:1461) | coh2t_drive.py vseries (stage s2bg) | `state/t2_fresh/steps/s2bg/coh2t_drive.py__vseries.json` |
+| `state/coh2t/grids/*.npz` | **listed** | coh2t_drive.grid (:473) | any box loop that needs the grid | — |
+| `state/coh2t/chunk/*.npy` | **listed** | coh2t_drive.chunk (:516 refs, :529 twin, :543 sig/dec) | the box loop of the box | — |
+| `state/coh2t/k1/*.npy` | **listed** | coh2t_drive.k1gen (:727) | coh2t_k1mt.py loop <r> (stage k1) | — |
+| `state/coh2t/k2/k2_selection.json` | exempt: flushed | coh2t_drive.k2select (atomic_json), from t2_verdict gates | — | — |
+| `state/coh2t/plan*.json` | exempt: flushed | coh2t_drive.atomic_json | — | — |
+| `state/coh2t/k1mt/*.json` | exempt: flushed | coh2t_k1mt.make_plan (atomic_write) | — | — |
+| `state/coh2t/full/done_*.json` | **listed** with its data | coh2t_full.prep: flushed, but the ww / wsnip / v it vouches for are not | coh2t_full.py run (stage fg) | `results/coh2t/t2/full/<key>.npz` |
+| `state/coh2t/full/chunk_keys.json` | exempt: flushed | coh2t_drive.atomic_json; rewritten every pass | — | — |
+| `state/coh2t/full/*.np[yz]` | **listed** | coh2t_full.prep (:122 ww, :123 wsnip, :125 v) | coh2t_full.py run (stage fg) | `state/coh2t/full/done_<det>_<key>.json`, `results/coh2t/t2/full/<key>.npz`, `state/t2_fresh/steps/fg/coh2t_full.py__run__*.json` |
+| `results/coh2t/t2/full/reduced.json` | exempt: flushed | coh2t_drive.atomic_json | — | — |
+| `results/coh2t/t2/full/f2_full_eval.json` | exempt: flushed | coh2t_drive.atomic_json | — | — |
+| `results/coh2t/t2/full/*.npz` | **listed** | coh2t_full._run (:196) | coh2t_full.py run (stage fg) | `state/t2_fresh/steps/fg/coh2t_full.py__run__*.json` |
+| `results/coh2t/L128/box_*.npz` | exempt: flushed | coh2t_drive.write_box (also every box of K1 and the C12 records) | — | — |
+| `results/coh2t/t2/k1mt/box_*.npz` | exempt: flushed | coh2t_drive.write_box | — | — |
+| `results/coh2t/*_c12/C12_STOP` | **listed** | coh2t_drive.c12_float64 (:1991): a sticky stop, NEVER removed | nothing: report to the Bridge | — |
+| `results/coh2t/*_c12/box_*.npz` | exempt: flushed | coh2t_drive.write_box | — | — |
+| `results/coh2t/L128/decoy_calibration.json` | exempt: flushed | coh2t_drive.atomic_json | — | — |
+| `results/coh2t/reduced/*.npz` | **listed** | coh2t_reduce.reduce (:142, no temp file) | coh2t_reduce.py reduce 128 (stages s2bg, fg) | `state/t2_fresh/steps/<stage>/coh2t_reduce.py__reduce__128.json` |
+| `results/coh2t/N1.json` | **listed** | coh2t_drive.n1 (:1094, no temp file) | coh2t_drive.py n1 (stage fg) | `state/t2_fresh/steps/fg/coh2t_drive.py__n1.json` |
+| `results/coh2t/t2/*.json` | exempt: flushed | coh2t_c11true, coh2t_k1mt size / gate, t2_verdict (atomic_write) | — | — |
+| `state/oracle/*.json` | exempt: flushed | oracle_snr (atomic_write) | — | — |
+| `results/oracle_snr.csv` | exempt: flushed | oracle_snr (atomic_write) | — | — |
+| `state/t2_fresh/*` | exempt: flushed | t2_fresh markers (atomic_write) | — | — |
+
+**Every write and every existence test in the step-6 modules** (23 modules, 114 functions, 122 writes,
+118 existence tests), enumerated from the syntax trees, not by reading for exceptions. `t2_powerloss.py sites`
+re-enumerates them and fails if one is new, moved, gone or unclassified, or if one classed "not run by step 6" is
+reachable by name from a command `t2_fresh.py` runs. W = write lines, E = existence-test lines, at 11206dd.
+
+| Class | Function (W lines; E lines) |
+|---|---|
+| LISTED | `coh2t_drive:grid` (472,473; 442,445); `coh2t_drive:chunk` (515,516,528,529,542,543; 522); `coh2t_drive:kernel` (615,616; —); `coh2t_drive:k1gen` (726,727; 721); `coh2t_drive:n1` (1094; —); `coh2t_drive:vone` (1460,1461; —); `coh2t_reduce:reduce` (142; —); `coh2t_full:prep` (122,123,125,128; 111); `coh2t_full:_run` (195,196; 159,173); `y1_bank:atomic_npz` (88; —); `y1_bank:noise_segment` (208,210; 185,196); `y1_bank:fgwin` (343; —); `y1_bank:fg` (379; 367); `t2_fresh:publish_y1` (197; 196) |
+| LISTED unless its recorded hash matches | `coh2c_local:prep` (361,362,363; —); `y1_bank:write_sub` (418,422; —); `fetch:fetch_one` (155,156; —) |
+| alert file | `fetch:alert` (90; —) |
+| flushed | `coh2t_drive:atomic_json` (103; —); `coh2t_drive:_write_plan` (282; —); `coh2t_drive:plan_bg` (303; 292); `coh2t_drive:k2select` (960; 918); `coh2t_drive:n1_preflight` (1126; 1112,1117); `coh2t_drive:hashseries` (1425; —); `coh2t_drive:run` (1887; 1827,1845,1875); `coh2t_drive:write_box` (1936; —); `coh2t_drive:calib` (2045; 2037); `coh2t_full:run` (143; 136,140,145); `coh2t_full:reduce` (263; 252); `coh2t_full:evaluate` (338; —); `coh2t_c11true:main` (148; 93,98); `coh2t_k1mt:make_plan` (109; 101); `coh2t_k1mt:size` (245; 229); `coh2t_k1mt:gate` (293; 258,292); `realbg_cascade:atomic_json` (63; —); `realbg_cascade:detect_gates` (120; 115); `realbg_cascade:caught_bg` (222; 221); `realbg_cascade:caught` (243; 230); `y1_bank:submit_bg` (448; 446); `oracle_snr:main` (48,59; 45,50); `injections:table` (98,101; 66); `fetch:atomic_json` (45; —); `fetch:fresh_init` (169; 165); `fetch:fetch` (208,215; 179,187,192,210); `t2_fresh:write_marker` (153; —); `t2_fresh:done` (206; —); `t2_fresh:main` (314; 301,304,306,312,335,358); `t2_verdict:gates` (180; 126,164); `t2_verdict:verdict` (250; 216); `dataset:atomic_write` (159,166; —) |
+| flushed (box records); C12_STOP LISTED | `coh2t_drive:c12_float64` (1960,1990,1991; —) |
+| guard only | `coh2t_drive:_fg_candidates` (—; 188); `coh2t_drive:k1gen_all` (—; 733,738); `coh2t_drive:prepseries` (—; 1408,1412); `coh2t_drive:vseries` (—; 1448); `coh2t_drive:todo_boxes` (—; 1805); `coh2c_local:load_ww` (—; 373); `coh2t_reduce:box_files` (—; 89); `coh2t_reduce:load_red` (—; 148); `coh2t_full:shortcut_scale` (—; 73); `coh2t_k1mt:<module>` (—; 43); `coh2t_k1mt:remaining` (—; 195); `y1_bank:load_windows` (—; 352); `y1_bank:_write_bg` (—; 438); `y1_bank:submit` (—; 453,460); `y1_fgdrive:<module>` (—; 21,24); `fetch:download` (—; 113,117,119,122,131); `evaluate:read_triggers` (—; 47); `evaluate:background` (—; 94); `t2_fresh:step` (—; 113,121,127,130); `t2_fresh:oracle_complete` (—; 254); `t2_fresh:verify_data` (—; 272); `t2_verdict:verdict_inputs` (—; 50) |
+| not run by step 6 | `coh2t_drive:plan` (258; —); `coh2t_drive:twinexact` (670; —); `coh2t_drive:k1precheck` (763; —); `coh2t_drive:k1perfect` (827; —); `coh2t_drive:k1diag` (904; —); `coh2t_drive:k2gates` (985; 980); `coh2t_drive:k2prep` (1009,1010,1012; 1000); `coh2t_drive:k2run` (1052; —); `coh2t_drive:ci_series` (1197,1198; 1152); `coh2t_drive:checki` (1257,1258; 1224); `coh2t_drive:checki_eval` (1285; —); `coh2t_drive:gridstats` (1302; 1296); `coh2t_drive:c19check` (1398; 1365); `coh2t_drive:c12arb` (2028; 2008); `coh2t_drive:status` (—; 2054); `coh2t_drive:golden` (2121,2136; —); `coh2c_local:write` (77; —); `coh2c_local:tovh` (—; 732); `coh2c_local:cost` (—; 886,891); `coh2t:write` (36; —); `coh2t_reduce:k2eval` (—; 332); `coh2t_reduce:evaluate` (404; —); `coh2t_full:parity` (296; 278,280); `coh2t_k1mt:balance` (181; —); `coh2t_k1mt:pilotclean` (216; 208); `realbg_cascade:make_templates` (98; —); `realbg_cascade:load_templates` (—; 104); `realbg_cascade:process_series` (196; 182); `realbg_cascade:fg_segment` (306; 271); `realbg_cascade:g3` (345,363,365; —); `realbg_cascade:g3_merge` (370; —); `realbg_cascade:survive_cached` (435; 430); `realbg_cascade:combine` (552; 511,528); `realbg_drive:<module>` (—; 22,25,29,32,35,37,40,42,47); `y1_bank:fgloop` (—; 397); `y1_bank:golden` (568; —); `fetch:discover` (81; —); `coh2t_queue_L128:<module>` (—; 67); `evaluate:main` (149; —); `lowmem_psd:check` (106; —); `coh2c_verify:box` (119; —) |
+
+- **The two sites the Bridge asked about.** `realbg_cascade.survive_cached` (:430/:435) is not run by step 6: no
+  `t2_fresh.py` command reaches it. If one of its files appeared under the fresh root it would be listed as UNKNOWN.
+  `coh2t_full.prep` (:122, :123, :125 under the marker at :111) is run and resumable, and is listed together with its
+  flushed done marker.
+- **Found by the enumeration, not in the first report:** Y1's published copies (`results/y1_bins`), the submission csv
+  files, `reduced/*.npz` and `N1.json` (no temp file), partial downloads, and C12_STOP. The first report also missed the
+  second skip mechanism: a step marker that records no output hash.
+
+**Cost of removing a full window** (unit costs measured on the tuning set, unloaded; upper bound per power cut):
+
+| Stage | What a window can hold | Recompute |
+|---|---|---|
+| init, inject, stage1bg, gates, verdict | flushed outputs only | 0 |
+| fetch | at most 2 units (a unit takes about 11 min) | ≤ 22 min of download |
+| y1bg | one finished segment and the next one's checkpoint (69.6 min per segment) | ≤ 140 min; typically ≤ 70 |
+| s2bg | series + kernels (6 min), v (4 min), snippets, `reduced` (22 min); boxes are flushed | ≤ 35 min |
+| k1 | one realisation's 48 series (1.6 min); boxes are flushed | ≤ 2 min |
+| fg | one Y1 realisation (33 min) with its window files, or about 60 full-path candidates (15 min), or `reduced` (22 min) | ≤ 50 min |
+
+**Tests** (`ops/t2_powerloss_test.out`, 37/37; `ops/t2_powerloss_reverts.out`, each check reverted and its test failing):
+planted boottime and planted session refused, equal boot allowed; a `.npy` of the right length with a zeroed tail is
+listed inside the window and not outside it; the lister leaves every output byte- and mtime-identical; the wrapper
+launches nothing when it refuses.
+
+**Nothing else changes:** no gate, bar, threshold, statistic, seed, injection, stage order or frozen code.
+
