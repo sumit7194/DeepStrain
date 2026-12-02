@@ -898,7 +898,7 @@ from the same snapshot). It is validated for s2bg trees only. Its rules, all of 
 - **The ablation's detecting path (Q1)** is exercised by `tools/t2_ablation_test.py` (1.05×, 1.00×, 0.95×).
 - **§7 "no retry" after a correctness stop stays procedural**, recorded, not enforced in code.
 
-### A6.12 The resume control's evidence, f64_seconds, and the second and third fresh reviews' fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
+### A6.12 The resume control's evidence, f64_seconds, and the second and third fresh reviews' fixes (the Bridge, 2026-12-02; append-only; pre-data; approved by the Bridge 2026-12-02 on 8ec2925, conditions met: records 7f60ed1e18e3d905d656b291c7a138c4d0d65714 on main)
 
 A6.11 stands as approved. This adds to it. Nothing here changes a bar, threshold, x\*, p, L, K, N_BOOT, segment count,
 injection design or prediction. All changes are in code frozen at the step-4 commit, which has not been made.
