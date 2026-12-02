@@ -1182,3 +1182,67 @@ no reboot was recorded (the powerloss row). Of these the test plants only `C12_S
 rows are matched by name only, not exercised.
 
 **Nothing else changes:** no gate, bar, threshold, statistic, seed, injection, stage order or frozen code.
+
+### A6.14 Full-path F2 measured once on the tuning set before the lock, and two descriptive reports (the Bridge's ruling on an outside review, 2026-12-02; append-only; DRAFT, pre-data)
+
+**Why.** A1.2 left full-path F2 unmeasured on all data. An outside review (Neon, graded by the Bridge) pointed out that the
+blinding protects the 24 O3b segments, not the tuning set, which already shaped every other part of the design. Leaving
+the decoys unmeasured there protects nothing. It can also hide a software defect until the clean data are spent. This
+amendment lifts A1.2's blinding **for the tuning set only**. Nothing about O3b changes: its F2 full-path gate, bars,
+threshold rule and order (§5, §6, A1.2, A2) stand as registered.
+
+**(a) The measurement, with the rule fixed before it runs.**
+- **When.** After this amendment is approved and on main, and BEFORE the step-4 lock. After the lock no code can change
+  (A6.6's code_moved, and `t2_lock.lock_commit` accepts exactly one commit adding the lock file), so a defect found
+  after it could not be fixed.
+- **Code.** A main commit whose four code dirs are byte-identical to 11206dd (`git diff --stat 11206dd <commit>` over them is
+  empty, quoted in the record). It is launched through `tools/guarded_launch.sh` with no `T2_SET`, i.e. the tuning set, and
+  `COH2T_FULL_OUT=results/coh2t/t2/f2full_tuning`, as A5.3 did. Commands:
+  `coh2t_full.py run dec_sg,dec_train,dec_drift,sweep`, then `coh2t_full.py reduce`, then `coh2t_full.py evaluate`.
+- **Frozen now:**
+  - Families and counts: the same 200 decoys per family as the tuning shortcut, plus the A1.2 sweep (50 drifts at
+    a ∈ {0.3, 0.6, 1.2, 2.4, 4.8}).
+  - Amplitude rule: A1. sine-Gaussian and train decoys at their shortcut C6 raw amplitude; drifts unscaled.
+  - Scoring: as the target, A1.2, at p16, L128.
+  - Threshold: `coh2t_reduce.cascade_threshold` on the tuning reduced background, 62.36 (A5.3's).
+  - Gate: per family, pass fraction ≤ 2 %; F2 full = all three families pass (`coh2t_full.evaluate`,
+    `t2_verdict.py:172`).
+  - Reported beside it (not gates, as A1.2): without-v fraction, the conservative self-gate count, self-gate rate, the
+    paired shortcut-only / full-only counts, the sweep table.
+- **Pre-stated use. The only outcomes:**
+  - **All three families pass:** the output `f2_full_eval.json` is copied verbatim into `reports/stepT2_f2full_tuning.md`,
+    beside the shortcut values (maxima dec_sg 0.84, dec_train 0.87, dec_drift 0.93 of threshold; 0 of 200 each), and
+    committed. Then the lock.
+  - **A crash or an objective software defect.**
+    - Objective means a crash, a sign error, an accounting error, or a path-parity break.
+    - The Bridge rules whether a claimed defect is objective BEFORE any fix.
+    - Each fix gets its own commit and record, and a test that fails with the fix reverted. The full test suite passes
+      before it is committed.
+    - The whole pass is then re-run. Every earlier output is kept and reported beside the new one.
+  - **A family fails with no defect found:** recorded verbatim. The launch stops until Sumit and the Bridge decide. No
+    bar, threshold, amplitude, family, rule or code changes in response. Any such change would be a new registration
+    with a new fresh set.
+  - **A C12 breach:** it stops the pass as §7 registers, with a sticky `C12_STOP` in the tuning tree's `L128_c12/`, which the
+    fresh root never reads. It is reported to the Bridge and treated as a defect or a FAIL by the ruling above.
+- **Prediction, kept from A1.2 (made after the pilot's self-gate counts):** P(full-path (i) and (ii) pass) ≈ 0.95,
+  P((iii) passes) ≈ 0.9.
+- **Cost:**
+  - Wall: 600 decoys × 16.2 s ≈ 2.7 h, plus the sweep (250) ≈ 1.1 h, plus reduce and evaluate ≈ 0.5 h, so ≈ 4.3 h.
+    This is derived from the 12-candidate pilot.
+  - Upside risk: loud sine-Gaussians needed float64 arbitration in 192 shortcut boxes, so up to ≈ 2× (guess).
+  - Peak group footprint ≈ 5.6 GB (the pilot, measured); declared 7 GB. About 1 core plus MPS, under the launch cap.
+  - It adds the same ≈ 4–8 h before the lock.
+
+**(b) Two descriptive reports at the verdict. Not gates, fixed now.**
+- **Stage-1 and cascade distances separately, beside R.** The verdict json already carries `d_y1` and `d_cascade`
+  (`t2_verdict.py:244`); both are quoted in the result with R. This guards against a distorted stage-1 baseline moving R.
+- **Recovery per mass bin.** Bins by total mass: [0.40, 0.80), [0.80, 1.15), [1.15, 2.00] M☉. The edges are the tuning
+  table's total-mass tertiles (0.813, 1.128), rounded.
+  - Per bin: injection count, Y1-alone found count and sensitive distance, cascade found count and sensitive distance.
+  - Each uses `coh2t_reduce.distance` with the verdict's thresholds, unweighted.
+  - The script is `ops/t2_descriptive.py`, outside the frozen code dirs. It is committed and hashed in the lock with the
+    other ops tools. It is run once on the tuning outputs before the lock (its record committed) and once after the
+    O3b verdict.
+  - It reads only the verdict's inputs and outputs and writes one json. It cannot change a gate or R.
+
+Nothing else changes: no O3b gate, bar, threshold, statistic, seed, injection, stage order or frozen code.
