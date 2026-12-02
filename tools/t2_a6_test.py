@@ -605,6 +605,7 @@ try:
         check("m-d atomic_write issues F_FULLFSYNC twice (file, directory), no plain fsync needed",
               len(full) == 2 and not fs, f"F_FULLFSYNC {len(full)}, fsync {len(fs)}")
         fc.clear()
+        fs.clear()                    # count the fallback's own fsync calls only
 
         def refuse(fd, op, *a):
             raise OSError(45, "simulated: F_FULLFSYNC not supported")
