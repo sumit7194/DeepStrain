@@ -52,13 +52,12 @@ def main():
     done = {int(k): v for c in cks if c.get("table_sha256") == tag for k, v in c.items() if k != "table_sha256"}
     if len(done) == len(rows):
         DS.RESULTS.mkdir(parents=True, exist_ok=True)
-        out = DS.RESULTS / "oracle_snr.csv"
-        tmp = out.with_suffix(".tmp")                                # atomic (T2 A6.4; review M1)
-        with open(tmp, "w", newline="") as f:
-            w = csv.writer(f); w.writerow(["id", "snr_H1", "snr_L1", "snr_net"])
-            for i in sorted(done):
-                w.writerow([i, *(round(done[i][k], 4) for k in ("H1", "L1", "net"))])
-        os.replace(tmp, out)
+        import io
+        buf = io.StringIO(newline="")
+        w = csv.writer(buf); w.writerow(["id", "snr_H1", "snr_L1", "snr_net"])
+        for i in sorted(done):
+            w.writerow([i, *(round(done[i][k], 4) for k in ("H1", "L1", "net"))])
+        DS.atomic_write(DS.RESULTS / "oracle_snr.csv", buf.getvalue())   # atomic + fsync (T2 A6.4; review M1, 2)
         print("ORACLE COMPLETE", len(done))
     else:
         print(f"ORACLE INCOMPLETE: {len(done)} of {len(rows)} injections (missing strain?); no csv written", flush=True)

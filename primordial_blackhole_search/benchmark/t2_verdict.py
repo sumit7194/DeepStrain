@@ -17,6 +17,7 @@ import numpy as np
 import coh2t_drive as D
 import coh2t_reduce as RD
 import dataset as DS
+import t2_lock as LK
 
 L_MAX, P = 128, 16
 T2 = D.OUT / "t2"
@@ -176,9 +177,7 @@ def gates():
     g.update(model="Claude Opus 5.5", env=D.L.stamp())
     g["non_finite_fields"] = non_finite(g)
     T2.mkdir(parents=True, exist_ok=True)
-    tmp = GATES.with_suffix(".tmp")                                      # atomic (A6.4)
-    tmp.write_text(json.dumps(g, indent=1, default=float))
-    __import__("os").replace(tmp, GATES)
+    DS.atomic_write(GATES, json.dumps(g, indent=1, default=float))      # atomic + fsync (A6.4)
     print(json.dumps(dict(passed_by_gate=ok, all_gates_passed=g["all_gates_passed"]), indent=1))
 
 
@@ -218,8 +217,8 @@ def verdict():
     rel = str(GATES.relative_to(DS.B.parent.parent))
     git = lambda *a: subprocess.run(["git", "-C", str(DS.B.parent.parent), *a], capture_output=True, text=True)
     stub = DS.SET == "fresh_stub" and __import__("os").environ.get("T2_STUB_NOCOMMIT") == "1"   # tests only
-    assert stub or git("ls-files", "--error-unmatch", rel).returncode == 0, "t2_gates.json is not committed (§6 step 7)"
-    assert stub or not git("diff", "--name-only", "HEAD", "--", rel).stdout.strip(), "t2_gates.json changed since its commit"
+    assert stub or LK.tracked_unchanged(GATES), \
+        "t2_gates.json is not committed, or changed since its commit (§6 step 7)"       # git errors raise (review 2)
     g = json.loads(GATES.read_text())
     if not g["all_gates_passed"]:
         assert stub, "a gate failed: T2 NOT PASSED, no verdict is computed (§7)"
@@ -248,9 +247,7 @@ def verdict():
                **(dict(stub_exercise_not_a_verdict=True, gates_passed=g["all_gates_passed"]) if stub else {}),
                model="Claude Opus 5.5", env=D.L.stamp())
     out["non_finite_fields"] = non_finite(out)
-    tmp = VERDICT.with_suffix(".tmp")                                    # atomic (A6.4)
-    tmp.write_text(json.dumps(out, indent=1, default=float))
-    __import__("os").replace(tmp, VERDICT)
+    DS.atomic_write(VERDICT, json.dumps(out, indent=1, default=float))  # atomic + fsync (A6.4)
     print(json.dumps({k: v for k, v in out.items() if k != "env"}, indent=1, default=float))
 
 

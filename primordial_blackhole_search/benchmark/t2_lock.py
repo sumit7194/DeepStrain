@@ -4,8 +4,10 @@ The step-4 commit ADDS reports/stepT2_lock.json (plan §3): {"p": 16, "l_max": 1
 "venv_sha256": <python benchmark/t2_lock.py venv>, "code": {...}}.
   lock_commit()        the commit that added it (exactly one), from git history; the test stub names it in T2_STUB_LOCK
   check_content(h)     its p, l_max and 24 GPS equal the registered p16 / L128 and the fresh manifest's test list
-  code_moved(h)        code files changed between h and HEAD, uncommitted, or untracked/ignored code (.py, .sh),
-                       outside the fresh tree (DS.ROOT) and state/ dirs: must be empty; a git error raises
+  code_moved(h)        under the code dirs: ANY tracked file changed between h and HEAD or uncommitted, and any
+                       untracked or ignored .py / .sh; outside the fresh tree (DS.ROOT) and outside the paths the fresh
+                       sandbox denies (dataset.TUNING, minus the allowlist, which stays checked); git runs with
+                       core.fsmonitor=false; must be empty; a git error raises
   venv_moved(h)        the venv's package list differs from the lock's venv_sha256 (review note (e)): must be empty
 REPO is a module variable so a test can point it at a throwaway repository.
 """
@@ -64,16 +66,52 @@ def check_content(h):
     return lk
 
 
+NO_FSMONITOR = ("-c", "core.fsmonitor=false")   # review 2 MAJOR 1: never let a daemon vouch for files git cannot read
+
+
+def _rel(paths):
+    top = os.path.realpath(REPO)
+    return sorted(os.path.relpath(p, top) for p in paths if p == top or p.startswith(top + os.sep))
+
+
+def sandbox_excluded():
+    """Repo-relative paths the fresh sandbox denies (dataset._TUN, the profile's own deny list: one source). A fresh run
+    cannot read them; inside the sandbox git cannot either and would report every tracked file there as changed."""
+    return _rel(DS._TUN)
+
+
+def sandbox_allowed():
+    """The allowlisted reads inside the denied paths (dataset._OK, _OK_DIRS): readable to a fresh run, so checked."""
+    return _rel([*DS._OK, *DS._OK_DIRS])
+
+
 def code_moved(h):
-    """Code files that differ between h and HEAD, or are uncommitted, outside the fresh tree. Step 6's registered
-    commits (the fetched manifest, the K1 gate, the gates) live under DS.ROOT, so they are not code moves."""
+    """Under the code dirs: any TRACKED file (any kind) that differs between h and HEAD or is uncommitted, and any
+    untracked or ignored .py / .sh; outside the fresh tree and outside the paths the sandbox denies (the allowlist
+    inside them stays checked). Step 6's registered commits live under DS.ROOT, so they are not code moves."""
     root = os.path.relpath(DS.ROOT, DS.B.parent.parent) + "/"   # the fresh root's path inside any checkout of this repo
-    names = set(git_ok("diff", "--no-renames", "--name-only", h, "HEAD", "--", *CODE_DIRS).splitlines())
-    names |= set(git_ok("diff", "--no-renames", "--name-only", "HEAD", "--", *CODE_DIRS).splitlines())
+    spec = [*CODE_DIRS, *(f":(exclude){p}" for p in sandbox_excluded())]
+    names = set()
+    for paths in (spec, sandbox_allowed()):
+        if paths:
+            names |= set(git_ok(*NO_FSMONITOR, "diff", "--no-renames", "--name-only", h, "HEAD", "--", *paths).splitlines())
+            names |= set(git_ok(*NO_FSMONITOR, "diff", "--no-renames", "--name-only", "HEAD", "--", *paths).splitlines())
     for flags in (("--others", "--exclude-standard"), ("--others", "--ignored", "--exclude-standard")):
-        names |= {s for s in git_ok("ls-files", *flags, "--", *CODE_DIRS).splitlines()
-                  if s.endswith(CODE_SUFFIX) and "/state/" not in f"/{s}"}
+        names |= {s for s in git_ok(*NO_FSMONITOR, "ls-files", *flags, "--", *spec).splitlines()
+                  if s.endswith(CODE_SUFFIX)}
     return sorted(n for n in names if n and not n.startswith(root))
+
+
+def tracked_unchanged(path):
+    """True if `path` is tracked and unchanged against HEAD; a git error raises (review 2 MINOR 6: committed() read an
+    erroring `git diff` as 'unchanged')."""
+    rel = os.path.relpath(os.path.realpath(path), os.path.realpath(REPO))
+    r = git(*NO_FSMONITOR, "ls-files", "--error-unmatch", "--", rel)
+    if r.returncode != 0:
+        assert r.returncode == 1 and "did not match" in r.stderr, \
+            f"git ls-files failed (rc {r.returncode}): {r.stderr.strip()[:200]}"
+        return False
+    return not git_ok(*NO_FSMONITOR, "diff", "--name-only", "HEAD", "--", rel).strip()
 
 
 def venv_sha256():

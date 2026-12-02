@@ -31,6 +31,14 @@ Review round 1 (the Bridge's GO 2026-12-02; each case can fail, and the M1 cases
          in the test stub with the flag a FAIL prints a STUB line and fg goes on; uncommitted refused
   (d)    coh2t_reduce.box_files never returns *.tmp.npz
   Q2     evaluate.read_triggers refuses a non-finite stat / time / var
+Review round 2 (the Bridge's GO 2026-12-02):
+  M1'    no tracked .py / .sh lies under any path code_moved excludes (the sandbox's deny list), so the exclusion
+         cannot hide code; code_moved runs git with core.fsmonitor=false (in-profile test: t2_codemoved_sandbox_test)
+  m2     a code move DURING a child: the step is refused after it, NO marker; a move before done(): no stage marker
+  m6'    committed() / tracked_unchanged: a git error raises (it read as 'unchanged')
+  m7     atomic_write: a crash before the rename leaves the old file intact; an empty or unparsable step marker and
+         an empty .started each give a named STOP (resume) line, not a traceback
+  n9     publish_y1 skips *.tmp.npz
 Run at a clean HEAD: the stage cases launch t2_fresh.py, whose preamble refuses uncommitted code.
     T2_SET=fresh_stub T2_TEST=1 primordial_blackhole_search/.venv/bin/python tools/t2_a6_test.py"""
 import json
@@ -330,19 +338,20 @@ try:
     shutil.rmtree(bd)
     # M2
     K.build, K.twins_all = (lambda r, tw: ([], [])), (lambda: [])
-    real_wt = Path.write_text
+    real_replace = os.replace
 
-    def half(self, data, *a, **k):
-        real_wt(self, data[: len(data) // 2], *a, **k)
-        raise OSError("simulated power loss mid-write")
-    Path.write_text = half
+    def crash(*a, **k):
+        raise OSError("simulated power loss before the rename")
+    os.replace = crash
     try:
         K.make_plan(7)
         hit = False
     except OSError:
         hit = True
     finally:
-        Path.write_text = real_wt
+        os.replace = real_replace
+    for t in K.plan_path(7).parent.glob("*.tmp"):
+        t.unlink()
     check("M2 a K1 plan write killed half-way leaves no plan file", hit and not K.plan_path(7).exists(),
           f"raised {hit}, plan exists {K.plan_path(7).exists()}")
     K.make_plan(7)
@@ -461,6 +470,70 @@ try:
     check("M1 fetch stage re-launched: completes, writes the step marker and the stage done marker",
           rc == 0 and "RESUME stage fetch" in out and fmk.exists() and (MK / "fetch").exists(),
           out.strip().splitlines()[-1][-150:])
+    # ---------------- review round 2 (the Bridge's GO 2026-12-02)
+    under = [f for f in sh(DS.B.parent.parent, "git", "ls-files", "--", *LK.sandbox_excluded()).splitlines()
+             if f.endswith(LK.CODE_SUFFIX)]
+    check("M1' no tracked .py / .sh under any path code_moved excludes (the sandbox deny list)", under == [],
+          f"{len(LK.sandbox_excluded())} excluded paths; code files under them: {under[:5]}")
+    check("M1' code_moved runs git with core.fsmonitor=false", LK.NO_FSMONITOR == ("-c", "core.fsmonitor=false"))
+    # m2: recheck after the child
+    TF.LOCK_H, TF.STAGE, TF._SEEN = HEAD, "fg", set()
+    calls = []
+
+    def moves_during(h):
+        calls.append(h)
+        return [] if len(calls) == 1 else ["tools/x.py"]                  # clean before the child, moved after it
+    LK.code_moved = moves_during
+    mk2 = TF.marker("t2_lock.py venv")
+    hit, msg = raises(lambda: TF.step(BM / "t2_lock.py", "venv"), "REFUSED")
+    LK.code_moved = real_cm
+    check("m2 code moved DURING a child: refused after it, NO step marker", hit and len(calls) == 2 and not mk2.exists(),
+          f"{msg}; checks {len(calls)}; marker {mk2.exists()}")
+    LK.code_moved = lambda h: ["tools/x.py"]
+    hit, msg = raises(lambda: TF.done("fg"), "REFUSED")
+    LK.code_moved = real_cm
+    check("m2 code moved before done(): no stage done marker", hit and not (MK / "fg").exists(), msg)
+    # m6': git errors in committed()
+    real_git = LK.git
+    LK.git = lambda *a: subprocess.CompletedProcess(a, 128, "", "fatal: simulated")
+    os.environ.pop("T2_STUB_NOCOMMIT", None)
+    hit, msg = raises(lambda: TF.committed(DS.MANIFEST), "failed (rc 128)")
+    LK.git = real_git
+    check("m6' committed(): a git error raises (it read as 'unchanged')", hit, msg)
+    # m7: atomic_write, STOP lines
+    tgt = DS.ROOT / "aw.json"
+    DS.atomic_write(tgt, "old")
+    os.replace = crash
+    try:
+        DS.atomic_write(tgt, "new")
+        hit = False
+    except OSError:
+        hit = True
+    finally:
+        os.replace = real_replace
+    check("m7 atomic_write: a crash before the rename leaves the old file intact", hit and tgt.read_text() == "old")
+    for t in DS.ROOT.glob("aw.json.tmp"):
+        t.unlink()
+    tgt.unlink()
+    TF.STAGE, TF._SEEN = "y1bg", set()
+    (MK / "y1bg.started").write_text("")
+    hit, msg = raises(lambda: TF.started_at("y1bg"), "STOP (resume)")
+    check("m7 an empty .started -> named STOP (resume), not a traceback", hit and "y1bg.started" in msg, msg)
+    mk3 = TF.marker("t2_lock.py venv")
+    mk3.parent.mkdir(parents=True, exist_ok=True)
+    for bad in ("", "{not json"):
+        mk3.write_text(bad)
+        TF._SEEN = set()
+        hit, msg = raises(lambda: TF.step(BM / "t2_lock.py", "venv"), "STOP (resume)")
+        check(f"m7 a step marker {bad!r} -> named STOP (resume)", hit and "does not parse" in msg, msg)
+    # n9
+    y1 = DS.STATE / "y1"
+    y1.mkdir(parents=True, exist_ok=True)
+    for n in ("noise_1.npz", "noise_2.tmp.npz"):
+        (y1 / n).write_text("")
+    TF.publish_y1("noise_*.npz")
+    got = sorted(p.name for p in (DS.RESULTS / "y1_bins").glob("*"))
+    check("n9 publish_y1 skips *.tmp.npz", got == ["noise_1.npz"], got)
 finally:
     assert DS.ROOT.name == "fresh_stub" and DS.ROOT.parent == DS.B
     shutil.rmtree(DS.ROOT, ignore_errors=True)

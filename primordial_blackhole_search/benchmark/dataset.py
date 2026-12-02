@@ -136,6 +136,23 @@ def check_grid(path):
         raise RuntimeError(f"grid {Path(path).name}: sha256 {h[:12]} != manifest {str(want)[:12]}")
 
 
+def atomic_write(path, data):
+    """Write-once-safe replace (T2 review 2, MINOR 7): write a temp file beside `path`, fsync it, rename it over `path`,
+    fsync the directory. A power loss leaves the old file or the new one, never a short one."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "wb") as f:
+        f.write(data.encode() if isinstance(data, str) else data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    fd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def sandbox_profile():
     """The sandbox-exec profile text for a fresh-set launch: deny reads and writes under the tuning trees, then
     re-allow reads of the allowlist (SBPL: the last matching rule wins)."""

@@ -106,9 +106,7 @@ def make_plan(r):
                                              slots=[D.SEED, 25, r]),
                exhausted=0, boxes=sorted({c["tid"] for c in picks}), candidates=picks)
     STATE.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")                                   # atomic: reused on re-launch (A6.4; review M2)
-    tmp.write_text(json.dumps(res))
-    os.replace(tmp, out)
+    D.DS.atomic_write(out, json.dumps(res))                           # atomic + fsync: reused on re-launch (A6.4)
     D.log(f"k1mt plan r{r}: {len(picks)} samples over {len(res['boxes'])} boxes, 0 slot exhaustions")
     return res
 
@@ -244,7 +242,7 @@ def size(r_max=40):
                n_twin=len(twins), table=table, inputs="twin candidates' box, segment and time only (bg side)",
                model="Claude Opus 5.5")
     SIZING.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SIZING.with_suffix(".tmp"); tmp.write_text(json.dumps(rec, indent=1)); os.replace(tmp, SIZING)   # atomic (A6.4)
+    D.DS.atomic_write(SIZING, json.dumps(rec, indent=1))                                             # atomic (A6.4)
     print(json.dumps({k: v for k, v in rec.items() if k != "table"}))
 
 
@@ -292,7 +290,7 @@ def gate():
     res.update(model="Claude Opus 5.5", env=D.L.stamp())
     out = T2 / "k1mt_gate.json"
     assert not out.exists(), "k1mt_gate.json exists: write-once (one attempt)"
-    tmp = out.with_suffix(".tmp"); tmp.write_text(json.dumps(res, indent=1, default=float)); os.replace(tmp, out)  # A6.4
+    D.DS.atomic_write(out, json.dumps(res, indent=1, default=float))                                       # A6.4
     print(json.dumps(res, indent=1, default=float))
 
 

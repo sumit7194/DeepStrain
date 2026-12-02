@@ -66,6 +66,7 @@ def run(*args):
     log(f"{'DONE' if rc == 0 else 'FAILED'} rc={rc} in {(time.time() - t0) / 3600:.2f} h")
     if rc != 0:
         sys.exit(rc)
+    recheck()                        # and after (review 2 MINOR 2): no marker for a step that ran while code moved
 
 
 # ---------------------------------------------------------------- per-step resume (A6.4; §7: a power loss is not an abort)
@@ -110,7 +111,12 @@ def step(*args, once=(), outs=(), done=None, check=None):
     mk = marker(label)
     recorded = list(once) + list(outs)
     if mk.exists():
-        rec = json.loads(mk.read_text())
+        try:
+            rec = json.loads(mk.read_text())
+            rec["sha256"], rec["at"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise SystemExit(f"STOP (resume): step {label!r}: its done marker {mk.name} is empty or does not parse "
+                             f"({type(e).__name__}); inspect it, nothing is re-run over it (A6.4)") from None
         bad = [f for f, h in rec["sha256"].items() if not (DS.ROOT / f).exists() or sha(DS.ROOT / f) != h]
         if bad:
             raise SystemExit(f"STOP (resume): step {label!r} is marked done but {bad} changed or vanished since; "
@@ -119,7 +125,7 @@ def step(*args, once=(), outs=(), done=None, check=None):
         return
     exists = [Path(f) for f in once if Path(f).exists()]
     if exists or (done is not None and done()):
-        started = float((MARK / f"{STAGE}.started").read_text().split()[0])
+        started = started_at(STAGE)[0]
         why = [f"{f.name} missing" for f in map(Path, once) if not f.exists()]
         why += [f"{f.name} does not parse" for f in exists if not parses(f)]
         why += [f"{f.name} predates this stage's start" for f in exists if f.stat().st_mtime < started]
@@ -143,9 +149,18 @@ def write_marker(mk, label, files, adopted):
     mk.parent.mkdir(parents=True, exist_ok=True)
     rec = dict(label=label, at=time.strftime("%Y-%m-%d %H:%M:%S"), adopted=adopted,
                sha256={str(Path(f).relative_to(DS.ROOT)): sha(f) for f in map(Path, files)})
-    tmp = mk.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec, indent=1))
-    os.replace(tmp, mk)
+    DS.atomic_write(mk, json.dumps(rec, indent=1))
+
+
+def started_at(stage):
+    """(epoch seconds, wall-clock text) of the stage's first launch; an empty or unparsable record is a named STOP."""
+    st = MARK / f"{stage}.started"
+    try:
+        t, wall = st.read_text().split(maxsplit=1)
+        return float(t), wall
+    except (ValueError, OSError) as e:
+        raise SystemExit(f"STOP (resume): stage {stage}: {st.name} is empty or does not parse ({type(e).__name__}); "
+                         "inspect it, do not edit it by hand (A6.4)") from None
 
 
 def left(kinds):
@@ -156,6 +171,7 @@ def left(kinds):
 def run_kinds(kinds):
     """Box loops resume by themselves (completed boxes are skipped), so they carry no step marker."""
     n0, k = left(kinds), 0
+    log(f"BOXLOOP {kinds}: {n0} boxes left at launch")                # A6.12: the resume control reads this line
     while (n := left(kinds)) > 0:
         run(B / "coh2t_drive.py", "run", L, kinds, RECYCLE)
         assert left(kinds) < n, f"{kinds}: a sub-run made no progress"
@@ -168,10 +184,7 @@ def committed(path):
     refuses without T2_TEST=1), T2_STUB_NOCOMMIT=1 stands in for the commit; fresh_o3b never reads it."""
     if DS.SET == "fresh_stub" and os.environ.get("T2_STUB_NOCOMMIT") == "1":
         return True
-    rel = str(Path(path).resolve().relative_to(REPO))
-    git = lambda *a: subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, text=True)
-    return git("ls-files", "--error-unmatch", rel).returncode == 0 and not git("diff", "--name-only", "HEAD", "--",
-                                                                             rel).stdout.strip()
+    return LK.tracked_unchanged(path)                                  # a git error raises (review 2 MINOR 6)
 
 
 def publish_y1(pattern):
@@ -179,7 +192,7 @@ def publish_y1(pattern):
     dest = DS.RESULTS / "y1_bins"
     dest.mkdir(parents=True, exist_ok=True)
     n = 0
-    for f in sorted((DS.STATE / "y1").glob(pattern)):
+    for f in sorted(f for f in (DS.STATE / "y1").glob(pattern) if ".tmp" not in f.name):   # never a temp leftover
         shutil.copyfile(f, dest / f.name)
         n += 1
     assert n, f"no Y1 {pattern} to publish"
@@ -187,8 +200,9 @@ def publish_y1(pattern):
 
 
 def done(stage):
+    recheck()                                                         # review 2 MINOR 2
     MARK.mkdir(parents=True, exist_ok=True)
-    (MARK / stage).write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
+    DS.atomic_write(MARK / stage, time.strftime("%Y-%m-%d %H:%M:%S"))
     log(f"STAGE {stage} DONE")
 
 
@@ -296,9 +310,9 @@ def main():
     st = MARK / f"{stage}.started"
     if not st.exists():
         MARK.mkdir(parents=True, exist_ok=True)
-        st.write_text(f"{time.time()} {time.strftime('%Y-%m-%d %H:%M:%S')}")
+        DS.atomic_write(st, f"{time.time()} {time.strftime('%Y-%m-%d %H:%M:%S')}")
     else:
-        log(f"RESUME stage {stage} (first started {st.read_text().split(maxsplit=1)[1]})")
+        log(f"RESUME stage {stage} (first started {started_at(stage)[1]})")
     T2 = DS.RESULTS / "coh2t" / "t2"
     CS = DS.STATE / "coh2t"
     if stage == "init":
