@@ -1,0 +1,53 @@
+{
+ "path": "short",
+ "p": 16,
+ "l_max": 128,
+ "thr_cascade": 62.35954383125808,
+ "thr_y1": 16.77688,
+ "d_cascade": 104.93585001726134,
+ "d_y1": 57.47453519740948,
+ "R": 1.8257798807216985,
+ "n_rows": 1344,
+ "bins": [
+  {
+   "total_mass_msun": [
+    0.4,
+    0.8
+   ],
+   "injections": 421,
+   "y1_found": 29,
+   "d_y1": 53.8898200524704,
+   "cascade_found": 63,
+   "d_cascade": 105.80665345043089,
+   "ratio": 1.963388509136069
+  },
+  {
+   "total_mass_msun": [
+    0.8,
+    1.15
+   ],
+   "injections": 520,
+   "y1_found": 42,
+   "d_y1": 56.49370192402094,
+   "cascade_found": 78,
+   "d_cascade": 103.03136055916498,
+   "ratio": 1.823767199708971
+  },
+  {
+   "total_mass_msun": [
+    1.15,
+    2.0
+   ],
+   "injections": 403,
+   "y1_found": 40,
+   "d_y1": 61.88729497911284,
+   "cascade_found": 66,
+   "d_cascade": 106.4108286500869,
+   "ratio": 1.7194293059019772
+  }
+ ],
+ "self_check": "thr_cascade, thr_y1, d_cascade, d_y1 equal /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/results/coh2t/evaluate.json",
+ "set": "tuning",
+ "note": "descriptive only (T2 A6.14(b)); no gate, no bar",
+ "model": "Claude Opus 5.5"
+}

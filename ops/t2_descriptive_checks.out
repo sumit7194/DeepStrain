@@ -1,0 +1,17 @@
+ops/t2_descriptive.py checks (tuning set, main 97e21d4 data and code, 2026-12-02 23:07:13)
+== 1. a target inside the frozen code dirs is refused, nothing written
+AssertionError: /Users/sumit/Github/BlackHole/tools/zz_desc_probe.json: inside the frozen code dirs
+written: no
+== 2. an existing target is refused (write-once)
+AssertionError: /private/tmp/claude-501/-Users-sumit-Github-BlackHole/dcc1807f-7098-45f5-a1fc-8045bfd32a11/scratchpad/desc_tuning.json exists: write-once
+== 3. plant: scored at p8 instead of the registered p16 (diff below); the self-check must refuse, nothing written
+40c40
+<     key = f"score_p{TV.P}"
+---
+>     key = "score_p8"
+AssertionError: whole-population values differ from /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/results/coh2t/evaluate.json: {'thr_cascade': (68.30205663286135, 62.35954383125808)}
+written: no
+   (a first plant, dropping 'caught &', changed nothing: rows not caught carry score -inf, so that term is redundant; kept as a note)
+== 4. the real run (tuning, shortcut path): self-check
+rc=0
+ "self_check": "thr_cascade, thr_y1, d_cascade, d_y1 equal /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/results/coh2t/evaluate.json",
