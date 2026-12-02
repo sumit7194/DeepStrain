@@ -6,11 +6,11 @@ ok   A6.1a planted miss: an altered file is caught [{'file': 'L128_tid0001.npz',
 ok   A6.1b v1: the tuning N1 grid raises (what O3b's fg stage would have hit) grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None
 ok   A6.1b v2: the tuning N1 grid resolves did not raise
 ok   A6.1c n1_candidate picks tid 13 from {5, 13, 40} (5 has no q range) 13
-[09:52:31] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": false, "outcome": "N1 grid not in manifest", "error": "grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None"}
+[10:20:15] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": false, "outcome": "N1 grid not in manifest", "error": "grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None"}
 ok   A6.1c planted miss: reused file not in manifest STOPS STOP: N1 grid not in manifest (L384_tid0013.npz): grid L384_tid0013.npz: sha256 b78b03a7a2da != manifest None
-[09:52:31] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": true, "outcome": "resolves to a manifest entry"}
+[10:20:15] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "reuse", "passed": true, "outcome": "resolves to a manifest entry"}
 ok   A6.1c reused file in the manifest passes {'check': 'T2 A6.1 N1 grid pre-flight', 'tid': 13, 'file': 'L384_tid0013.npz', 'model': 'Claude Opus 5.5', 'source': 'reuse', 'passed': True, 'outcome': 'resolv
-[09:52:31] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "build", "passed": true, "outcome": "no tuning file of this name: grid() builds it at N1"}
+[10:20:15] N1 pre-flight: {"check": "T2 A6.1 N1 grid pre-flight", "tid": 13, "file": "L384_tid0013.npz", "model": "Claude Opus 5.5", "source": "build", "passed": true, "outcome": "no tuning file of this name: grid() builds it at N1"}
 ok   A6.1c absent file is recorded as built at N1 {'check': 'T2 A6.1 N1 grid pre-flight', 'tid': 13, 'file': 'L384_tid0013.npz', 'model': 'Claude Opus 5.5', 'source': 'build', 'passed': True, 'outcome': 'no tun
 ok   A6.2 both within 3 SE -> NOT caught 
 ok   A6.2 L1 outside -> caught (Reading A) 
@@ -25,19 +25,22 @@ ok   A6.3 planted: table bytes changed after seed.json injections.csv does not h
 ok   A6.3 planted: seed.json seed != int(h[:8], 16) seed.json seed 7 != int(h[:8], 16) = 1 (A6.3)
 ok   A6.6 code unchanged since the lock commit -> empty 
 ok   A6.6 a commit under the fresh root and outside the code dirs is not a code move []
-ok   A6.3 lock_commit = the commit that ADDED the lock file f94b6dc5093e7bc80c1ecfdf910ef2d0a141dcd3
+ok   A6.3 lock_commit = the commit that ADDED the lock file 9203bcf244da0610a75c0e65d2baf34231f91f8d
 ok   A6.3 lock_seed(adding commit) -> int(h[:8], 16) 
-ok   A6.3 lock_seed(a later commit that holds the file) refused 09779d22903eff164eadce3b0bfe1182b501d714 is not the commit that added reports/stepT2_lock.json (f94b6dc5093e7bc80c1ecfdf910ef2d0a141dcd3): refused (A6.3)
+ok   A6.3 lock_seed(a later commit that holds the file) refused 247f6f7f49dbf5286613e143c138e3c639593e48 is not the commit that added reports/stepT2_lock.json (9203bcf244da0610a75c0e65d2baf34231f91f8d): refused (A6.3)
 ok   A6.3 table_check, real lock path: h = the adding commit, seed column = int(h[:8], 16) -> passes did not raise
-ok   A6.3 planted: seed.json names a later (non-adding) commit -> refused seed.json's lock 09779d22903eff164eadce3b0bfe1182b501d714 is not the lock-adding commit (A6.3)
+ok   A6.3 planted: seed.json names a later (non-adding) commit -> refused seed.json's lock 247f6f7f49dbf5286613e143c138e3c639593e48 is not the lock-adding commit (A6.3)
 ok   A6.6 an uncommitted code change is listed ['tools/x.py']
 ok   A6.6 a committed code change after the lock is listed 
 ok   m5 a git error raises (it used to read as 'nothing moved') git -c core.fsmonitor=false diff --no-renames --name-only 0000000000000000000000000000000000000000 HEAD -- primordial_blackhole_search/benchmark primordial_blac
 ok   m5 a code file renamed into the fresh root is listed (its old path) ['tools/y.py']
 ok   m5 untracked and ignored code listed, under a state/ dir too (83d7620: only the sandbox's deny list is excluded); non-code untracked not ['tools/ign.py', 'tools/new.py', 'tools/state/s.py']
+ok   n3 an UNCOMMITTED change to a denied path is not listed (its work tree cannot be stat'ed) ['tools/ign.py', 'tools/new.py', 'tools/state/s.py']
+ok   n3 a COMMITTED change to a denied path after the lock is listed (tree to tree, full code dirs) ['primordial_blackhole_search/benchmark/injections.csv', 'tools/ign.py', 'tools/new.py', 'tools/state/s.py']
+ok   n2 an untracked .py under an allowlisted dir is listed; one elsewhere in the deny list is not ['primordial_blackhole_search/benchmark/injections.csv', 'primordial_blackhole_search/benchmark/state/grids/g.py', 'tools/ign.py', 'tools/new.py', 'tools/state/
 ok   A6.3 lock file wrong p refused lock file p/l_max 8/128 != 16/128
 ok   A6.3 lock file wrong GPS refused lock file GPS differ from the fresh manifest's 24
-ok   A6.3 lock file added twice (ambiguous) refused reports/stepT2_lock.json: 2 adding commits on HEAD's history (need exactly 1): ['e32f82a6d2982b90a30c9fe85b1505e4b880b781', '4bcf71fdc693b397185f9933607422658bd
+ok   A6.3 lock file added twice (ambiguous) refused reports/stepT2_lock.json: 2 adding commits on HEAD's history (need exactly 1): ['96b619ac8b5eb344084b58bfa36b868b104e5bdb', 'c10ece376b02d88f7ac2402c6a1e18782ed
 ok   A6.8 inherited COH2T_OUTDIR refused REFUSED: ['COH2T_OUTDIR'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
 ok   A6.8 inherited COH2T_FULL_OUT refused REFUSED: ['COH2T_FULL_OUT'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
 ok   A6.8 inherited COH2T_BOXES refused REFUSED: ['COH2T_BOXES'] set in the launching environment; a fresh stage takes no output-path override (A6.8). Unset it and re-launch.
@@ -50,49 +53,57 @@ ok   Q2 read_triggers refuses a non-finite time (nan,7.0,1.0) trig.csv: non-fini
 ok   Q2 read_triggers refuses a non-finite stat (4.0,inf,1.0) trig.csv: non-finite time / stat / var in 1 row(s)
 ok   (d) box_files skips *.tmp.npz ['box_0001_bg.npz']
 ok   M2 a K1 plan write killed half-way leaves no plan file raised True, plan exists False
-[09:52:39] k1mt plan r7: 0 samples over 0 boxes, 0 slot exhaustions
+[10:20:25] k1mt plan r7: 0 samples over 0 boxes, 0 slot exhaustions
 ok   M2 the next make_plan writes a plan that parses 
-ok   m6 a child is refused when code moved mid-stage REFUSED: changed since the step-4 lock commit 56e7e49c5221: ['tools/x.py'] (A6.6, A6.10)
-ok   m6 a child is refused when the venv moved mid-stage REFUSED: changed since the step-4 lock commit 56e7e49c5221: ["venv package list sha256 000000000000 != the lock's 384dd8a29b2a"] (A6.6, A6.10)
-[2026-12-02 09:52:40] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/t2_lock.py venv
+ok   m6 a child is refused when code moved mid-stage REFUSED: changed since the step-4 lock commit 1d2151354637: ['tools/x.py'] (A6.6, A6.10)
+ok   m6 a child is refused when the venv moved mid-stage REFUSED: changed since the step-4 lock commit 1d2151354637: ["venv package list sha256 000000000000 != the lock's 384dd8a29b2a"] (A6.6, A6.10)
+[2026-12-02 10:20:26] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/t2_lock.py venv
 384dd8a29b2af278adde6395f380b238e68fa3797a81064207b52aaa4d19c3cd
-[2026-12-02 09:52:40] T2FRESH DONE rc=0 in 0.00 h
+[2026-12-02 10:20:26] T2FRESH DONE rc=0 in 0.00 h
 ok   m6 control: unchanged code and venv -> the child runs did not raise
 ok   (c) fg K1 check, real mode (flag set), committed gate passed=False the K1 gate FAILED (gate_p16.passed = False): T2 NOT PASSED, no fg (§7)
 ok   (c) fg K1 check, real mode (flag set), committed gate passed=True did not raise
 ok   (c) fg K1 check, test stub with the flag, gate FAILED -> STUB line, fg goes on  T2FRESH STUB: the K1 gate failed on capped stub inputs; a real run stops here with T2 NOT PASSED (§7). fg runs below only to exercise the code path.
 
 ok   (c) fg K1 check, gate not committed -> refused commit the fresh K1 gate first (6c)
-[2026-12-02 09:52:41] T2FRESH data: 2 units hash to the committed manifest
+[2026-12-02 10:20:27] T2FRESH data: 2 units hash to the committed manifest
 ok   (b) inject data check: clean units pass did not raise
 ok   (b) a changed byte is refused strain differs from the committed manifest (missing or changed): ['L1_1256665088']
 ok   (b) a missing file is refused strain differs from the committed manifest (missing or changed): ['L1_1256665088']
 ok   (b) a unit missing from the manifest is refused manifest sha256 units 1 != 2 expected
-[2026-12-02 09:52:42] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/oracle_snr.py
+[2026-12-02 10:20:28] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/oracle_snr.py
 ORACLE INCOMPLETE: 1288 of 1344 injections (missing strain?); no csv written
-[2026-12-02 09:52:42] T2FRESH DONE rc=0 in 0.00 h
+[2026-12-02 10:20:28] T2FRESH DONE rc=0 in 0.00 h
 ok   M1 oracle_snr with a segment missing: no csv, NO done marker step 'oracle_snr.py': oracle_snr.csv not written (a segment's strain missing?); no done marker written
-[2026-12-02 09:52:43] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/oracle_snr.py
+[2026-12-02 10:20:29] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/oracle_snr.py
 ORACLE COMPLETE 1344
-[2026-12-02 09:52:43] T2FRESH DONE rc=0 in 0.00 h
+[2026-12-02 10:20:29] T2FRESH DONE rc=0 in 0.00 h
 ok   M1 oracle_snr completed: csv with every row, done marker written did not raise; marker True; rows 1344/1344
-ok   (a)/(e) a fresh stage without LAUNCH_HASH is refused REFUSED: LAUNCH_HASH='' does not name HEAD 56e7e49c5221; launch a fresh stage through tools/guarded_launch.sh and benchmark/run.sh
-ok   (a)/(e) a fresh stage naming another commit is refused REFUSED: LAUNCH_HASH='0000000' does not name HEAD 56e7e49c5221; launch a fresh stage through tools/guarded_launch.sh and benchmark/run.sh
-ok   (a)/(e) a fresh stage with a venv differing from the lock's is refused REFUSED: changed since the step-4 lock commit 56e7e49c5221: ["venv package list sha256 384dd8a29b2a != the lock's 000000000000"] (A6.6)
+ok   (a)/(e) a fresh stage without LAUNCH_HASH is refused REFUSED: LAUNCH_HASH='' does not name HEAD 1d2151354637; launch a fresh stage through tools/guarded_launch.sh and benchmark/run.sh
+ok   (a)/(e) a fresh stage naming another commit is refused REFUSED: LAUNCH_HASH='0000000' does not name HEAD 1d2151354637; launch a fresh stage through tools/guarded_launch.sh and benchmark/run.sh
+ok   (a)/(e) a fresh stage with a venv differing from the lock's is refused REFUSED: changed since the step-4 lock commit 1d2151354637: ["venv package list sha256 384dd8a29b2a != the lock's 000000000000"] (A6.6)
 ok   M1 fetch stage PAUSEd: fetch.py exits 0, the stage fails its check, NO fetch done marker ertionError: step 'fetch.py fetch': fetch incomplete: 0 of 2 units (a PAUSE or a failure); no done marker written, re-launch the fetch stage to resume
-ok   M1 fetch stage re-launched: completes, writes the step marker and the stage done marker [2026-12-02 09:52:49] T2FRESH STAGE fetch DONE
+ok   M1 fetch stage re-launched: completes, writes the step marker and the stage done marker [2026-12-02 10:20:34] T2FRESH STAGE fetch DONE
 ok   M1' no tracked .py / .sh under any path code_moved excludes (the sandbox deny list) 6 excluded paths; code files under them: []
 ok   M1' code_moved runs git with core.fsmonitor=false 
-[2026-12-02 09:52:49] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/t2_lock.py venv
+ok   m-c static: every git / git_ok call in code_moved and tracked_unchanged passes *NO_FSMONITOR first 5 calls; without it: []
+ok   n5 git runs with LC_ALL=C (tracked_unchanged reads git's English text) ['C']
+[2026-12-02 10:20:34] T2FRESH START /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/t2_lock.py venv
 384dd8a29b2af278adde6395f380b238e68fa3797a81064207b52aaa4d19c3cd
-[2026-12-02 09:52:49] T2FRESH DONE rc=0 in 0.00 h
-ok   m2 code moved DURING a child: refused after it, NO step marker REFUSED: changed since the step-4 lock commit 56e7e49c5221: ['tools/x.py'] (A6.6, A6.10); checks 2; marker False
-ok   m2 code moved before done(): no stage done marker REFUSED: changed since the step-4 lock commit 56e7e49c5221: ['tools/x.py'] (A6.6, A6.10)
+[2026-12-02 10:20:35] T2FRESH DONE rc=0 in 0.00 h
+ok   m2 code moved DURING a child: refused after it, NO step marker REFUSED: changed since the step-4 lock commit 1d2151354637: ['tools/x.py'] (A6.6, A6.10); checks 2; marker False
+ok   m2 code moved before done(): no stage done marker REFUSED: changed since the step-4 lock commit 1d2151354637: ['tools/x.py'] (A6.6, A6.10)
 ok   m6' committed(): a git error raises (it read as 'unchanged') git ls-files failed (rc 128): fatal: simulated
 ok   m7 atomic_write: a crash before the rename leaves the old file intact 
 ok   m7 an empty .started -> named STOP (resume), not a traceback STOP (resume): stage y1bg: y1bg.started is empty or does not parse (ValueError); inspect it, do not edit it by hand (A6.4)
 ok   m7 a step marker '' -> named STOP (resume) STOP (resume): step 't2_lock.py venv': its done marker t2_lock.py__venv.json is empty or does not parse (JSONDecodeError); inspect it, nothing is re-run over it
 ok   m7 a step marker '{not json' -> named STOP (resume) STOP (resume): step 't2_lock.py venv': its done marker t2_lock.py__venv.json is empty or does not parse (JSONDecodeError); inspect it, nothing is re-run over it
-[2026-12-02 09:52:49] T2FRESH published 1 Y1 noise_*.npz -> /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_stub/results/y1_bins
+ok   n6 a wrong-typed step marker {"sha256": [], "at": "x"} -> named STOP (resume) STOP (resume): step 't2_lock.py venv': its done marker t2_lock.py__venv.json is empty or does not parse (TypeError); inspect it, nothing is re-run over it (A6.4
+ok   n6 a wrong-typed step marker {"sha256": {}, "at": 5} -> named STOP (resume) STOP (resume): step 't2_lock.py venv': its done marker t2_lock.py__venv.json is empty or does not parse (TypeError); inspect it, nothing is re-run over it (A6.4
+ok   m-d atomic_write issues F_FULLFSYNC twice (file, directory), no plain fsync needed F_FULLFSYNC 2, fsync 0
+ok   m-d F_FULLFSYNC refused -> os.fsync fallback on file and directory fsync 2
+ok   m-d write_box goes through atomic_write (temp name <stem>.tmp.npz kept) and the box reads back [('box_0000_bg.npz', 'box_0000_bg.tmp.npz')]
+ok   m-d no bare os.replace left in the marker-recorded writers (all through atomic_write) []
+[2026-12-02 10:20:35] T2FRESH published 1 Y1 noise_*.npz -> /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_stub/results/y1_bins
 ok   n9 publish_y1 skips *.tmp.npz ['noise_1.npz']
-77 passed, 0 failed (of 77)
+88 passed, 0 failed (of 88)

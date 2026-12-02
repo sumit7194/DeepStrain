@@ -1,4 +1,4 @@
-ok   control: dummy visible to pgrep outside the sandbox: pid 60182
+ok   control: dummy visible to pgrep outside the sandbox: pid 69008
 ok   (a) sandboxed regression_fetch_running() sees the outside dummy: ['RESULT True']
 ok   (b) no such process -> False: ['RESULT False']
 ok   (c) old ps line under the same profile -> PermissionError: PermissionError: [Errno 1] Operation not permitted: 'ps'

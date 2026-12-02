@@ -1,0 +1,12 @@
+HEAD 1d2151354637c734d7dd525864c6592664ff9138 2026-12-02 10:22:06
+== n3 (reverted in t2_lock.py): ok   n3 an UNCOMMITTED change to a denied path is not listed (its work tree cannot be stat'ed) ['tools/ign.py', 'tools/new.py', 'tools/state/s.py']|FAIL n3 a COMMITTED change to a denied path after the lock is listed (tree to tree, full code dirs) ['tools/ign.py', 'tools/new.py', 'tools/state/s.py']|
+== n2 (reverted in t2_lock.py): FAIL n2 an untracked .py under an allowlisted dir is listed; one elsewhere in the deny list is not ['primordial_blackhole_search/benchmark/injections.csv', 'tools/ign.py', 'tools/new.py', 'tools/state|
+== n5 (reverted in t2_lock.py): FAIL n5 git runs with LC_ALL=C (tracked_unchanged reads git's English text) [None]|
+== n6 (reverted in t2_fresh.py): FAIL n6 a wrong-typed step marker {"sha256": [], "at": "x"} -> named STOP (resume) AttributeError: 'list' object has no attribute 'items'|FAIL n6 a wrong-typed step marker {"sha256": {}, "at": 5} -> named STOP (resume) did not raise|
+== mc_static (reverted in t2_lock.py): FAIL m-c static: every git / git_ok call in code_moved and tracked_unchanged passes *NO_FSMONITOR first 5 calls; without it: ['tracked_unchanged:113']|
+== md_full (reverted in dataset.py): FAIL m-d atomic_write issues F_FULLFSYNC twice (file, directory), no plain fsync needed F_FULLFSYNC 0, fsync 2|
+== md_fallback (reverted in dataset.py): FAIL m-d F_FULLFSYNC refused -> os.fsync fallback on file and directory OSError: [Errno 45] simulated: F_FULLFSYNC not supported|
+== md_box (reverted in coh2t_drive.py): FAIL m-d write_box goes through atomic_write (temp name <stem>.tmp.npz kept) and the box reads back []|FAIL m-d no bare os.replace left in the marker-recorded writers (all through atomic_write) ['coh2t_drive.py:1938']|
+restored, code dirs: []
+REVERT3 END 2026-12-02 10:24:44
+== mc_d (in-profile, fsmonitor off; a reverted COPY of t2_lock.py, since the sandbox test refuses a dirty tree): real: T_cost listed: True | reverted (allowlist dropped from the work-tree diff): T_cost listed: False

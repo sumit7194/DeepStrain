@@ -252,7 +252,7 @@
       - recheck after each child and before done;
       - the comparator requires the stage's own done marker on both sides;
       - the interruption evidence is tied to tree A, and a box-level resume is required for s2bg;
-      - `f64_seconds` is dropped (writer coh2t_drive.py:1986, wall clock only);
+      - `f64_seconds` is dropped. It has two writers, both wall clock only: coh2t_drive.py:1986, and coh2t_c12_silent.py:177, whose dec_sg-only output never reaches an s2bg tree. The first A6.12 draft named only one; the Bridge's grep found the second, corrected in 650002b;
       - commit checks fail closed on a git error;
       - atomic_write with fsync, and named STOP lines for empty markers;
       - the publish_y1 tmp filter.
@@ -271,6 +271,37 @@
     - **Box-level resume was NOT exercised.** The interrupt trigger fired on `box_0000_bg.npz` existing. But `coh2t_drive.todo_boxes` counts a box done only when every kind is on disk, and box 0's twin file was not yet written. So the resume logged "4 boxes to do" and redid all four. Under the round-2 comparator rule this run would be vacuous. Attempt 17's trigger now waits for the drive's own box-complete line "(1/N)".
     - **k1 REFUSED by A6.6:** 8 tracked tuning files were listed as changed (injections.csv, manifest.json, six results/coh2c files). Outside the sandbox, with fsmonitor off, `git diff 7a7dd5e` on them is empty. This is MAJOR 1's failure mode in a real run, and it hit 17 minutes after the same check passed in s2bgB. Its trigger is not identified. The fix 83d7620 is the live test in attempt 17.
     - fg, gates, verdict and readback did not run. The trees were deleted (compare PASS), 25.88 → 39.88 GB.
+
+18. **The third fresh review (7a7dd5e..847ab41 + A6.12 + the attempt-17 harness, 2026-12-02): no BLOCKER, no MAJOR.**
+    - **Fixed in 55d8587, with test-only follow-ups afa92f7 and 1d21513.** Each fix's test is shown to fail with that
+      fix reverted (tools/t2_review3_reverts.out).
+      - **n3** (more than a note, per the Bridge): a committed change after the lock to manifest.json,
+        injections.csv or a tuning result was no longer refused. The tree-to-tree diff now uses the full code dirs.
+      - **m-a**: the comparator refuses any stage but s2bg.
+      - **m-b**: B's own log is required and must show B uninterrupted.
+      - **m-c**: the in-profile test gains an allowlisted file and the repo's own config, plus a static
+        NO_FSMONITOR check.
+      - **m-d**: F_FULLFSYNC, and every marker-recorded or write-once output through atomic_write. Box writes
+        included; per-box cost is measured in attempt 17.
+      - **n2**: untracked code under the allowlist is listed.
+      - **n5**: LC_ALL=C.
+      - **n6**: a wrong-typed marker gives a named STOP.
+      - **n7**: anchored regexes.
+      - **n1/n2 wording**: in A6.12.
+    - **Kept as notes, not changed:**
+      - **n4**: t2_verdict.py has an unused `rel` and git lambda. Its git-error path is shared with
+        tracked_unchanged, which m6' tests.
+      - **n8**: code_moved rewrites `.git/index` (an opportunistic refresh), so it can briefly hold `index.lock`
+        against sister sessions' git. Benign, but not strictly read-only.
+      - **n9**: a kill between a box's last write_box and its refs unlink leaves refs on A only. That is a spurious
+        FAIL, never a wrong PASS.
+    - **The reviewer's MINOR 5 check:** exactly two writers of f64_seconds, both wall clock only. The second
+      (coh2t_c12_silent) cannot reach a compared tree.
+    - **The reviewer's verdict on the attempt-17 trigger:** sound. "(1/N)" plus the k<N, N≥2 check guarantees a
+      box-level resume.
+    - **My slips caught by the revert runs, not by review:** the m-d fallback case counted fsync calls from the case
+      before it (fixed in afa92f7). With no fallback, the case aborted the suite instead of reporting a FAIL (fixed in
+      1d21513).
 
 ## Desk pass: every assert and hard failure reachable from `t2_verdict.gates()` and `verdict()` (the Bridge, after attempt 8)
 

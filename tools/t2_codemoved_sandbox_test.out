@@ -2,5 +2,7 @@ ok   control: under the profile, fsmonitor off, the OLD unexcluded diff lists de
 ok   (a) code_moved(HEAD) under the profile, fsmonitor off -> []: ['RESULT []']
 ok   (b) an untracked .py under benchmark/ -> listed: ["RESULT ['primordial_blackhole_search/benchmark/zz_codemoved_probe.py']"]
 ok   (c) a tracked code file modified -> listed: ["RESULT ['tools/t2_paths_test.py']"]
+ok   (d) an allowlisted tracked file inside the deny list modified -> listed: ["RESULT ['primordial_blackhole_search/benchmark/results/coh2/T_cost.json']"]
+ok   (e) code_moved(HEAD) under the profile with the repo's own git config (core.fsmonitor=true) -> []: ['RESULT []']
 ok   the code dirs are clean again (tracked files unchanged, probe removed): git status --porcelain --untracked-files=no
-5 passed, 0 failed (of 5)
+7 passed, 0 failed (of 7)
