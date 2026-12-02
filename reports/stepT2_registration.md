@@ -840,3 +840,58 @@ step order of §6 stands; every change above is in code frozen at the step-4 com
   the L384 blocker (name-keyed reuse that the stub cannot exercise), and it is recorded as review-packet finding 14.
 - **Fetch dry run watchdog.** If its 45-minute PAUSE fires, that is a clean pause, reported to the Bridge, not a silent
   stop.
+
+### A6.11 The resume comparator, and the first fresh review's fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
+
+Two things A6.4 left unwritten are written down here: the rules of the control that decides whether a resumed stage
+reproduced an uninterrupted one, and the code changes the first fresh review (fc14ef0..c8087ee) produced. All are in
+code frozen at the step-4 commit, which has not been made. Nothing here changes a bar, threshold, x\*, p, L, K, N_BOOT,
+segment count, injection design or prediction.
+
+**The resume control.** `tools/t2_resume_compare.py` **at commit bc01abb** (bc01abbffd46e2ddeda496f55124a55eac291b87).
+It compares tree A (a stage interrupted, then resumed by the same command) with tree B (the same stage, uninterrupted,
+from the same snapshot). It is validated for s2bg trees only. Its rules, all of them:
+1. **Dropped keys.** In json files and npz `meta`, a difference under `env`, `seconds`, `peak_footprint_mb`,
+   `peak_rss_mb`, `at` or `adopted` (at any depth) is allowed and listed with its key path. `model` is not dropped.
+2. **Excluded.** `<state>/t2_fresh/<stage>.started` (wall-clock time of first launch).
+3. **Stage done markers** `<state>/t2_fresh/<stage>`: present on both sides or neither; byte-identical (the test stub
+   writes the literal `stub` into init and fetch), or a single `%Y-%m-%d %H:%M:%S` timestamp on each side, whose value
+   is not compared.
+4. **Step markers** `<state>/t2_fresh/steps/<stage>/*.json`: every field except `at`/`adopted`/`sha256` equal; the sets
+   of recorded files equal; every recorded hash matches its own tree's file; a recorded hash may differ between A and B
+   only when that file exists on both sides and compares equal under these rules (listed, with the dropped keys).
+5. **Temp files** (name ending `.tmp` or containing `.tmp.`): listed as leftovers, never compared as output.
+6. **Everything else is strict.** Byte-equal, or: json equal value by value with types (`1` ≠ `1.0` ≠ `true`), `-0.0` ≠
+   `0.0`, NaN = NaN; npz with the same array names and each array's dtype, shape and bytes equal (NaN payloads and
+   `-0.0` included), `meta` under the json rule, object arrays refused. Every file that differs in bytes but compares
+   equal is listed (its dropped keys, or "formatting / key order only").
+7. **Sets.** The file sets and the directory sets (empty directories included) must be equal; a symlink or special file
+   anywhere is a FAIL.
+8. **Interruption evidenced.** The resumed run's log must carry `RESUME stage <stage>` and at least one `RESUME skip`;
+   otherwise the comparison is VACUOUS and FAILS.
+9. **Outcomes.** PASS, FAIL, or COMPARE ERROR (anything that stops the evaluation, e.g. a file that does not parse or an
+   object array). FAIL and ERROR both block.
+10. **Its own control.** `tools/t2_resume_compare_test.py` runs on clones of a REAL stub tree after s2bg (never a tree
+   built by hand), 24 cases, each of which can fail and is checked for its reason: identical clones PASS; a vacuous log,
+   a 1-ulp box change, a kept-key change with its marker re-hashed, a one-sided done marker, a hash difference with the
+   file missing on a side, a `model` change, a stale marker, a changed `stub` marker, an int→float, 0.0 vs -0.0, NaN
+   payloads, a kept meta key, a symlink, a one-sided empty directory, a one-sided step marker, a changed label, an extra
+   recorded file each FAIL; the attempt-14 pattern, a dropped meta key, a re-indented json and a .tmp leftover PASS and
+   are listed; an unparsable file and an object array give ERROR. It must pass before the comparator's verdict is read.
+
+**The first fresh review's fixes** (commits 1f600dd, 0715a30, 606c9a9; records 4fc7750):
+- **Fetch completion (M1).** `fetch.py` exits 0 on a PAUSE, so the fetch step carries a completion check and a PAUSE
+  leaves no done marker; the re-launch resumes. Before, a PAUSE (the documented clean stop) wrote the marker and wedged
+  the stage. Y0 (`oracle_snr.py`) is write-once with a row-count check and an atomic csv.
+- **Atomic K1 plan (M2).** The per-realisation K1 plan, reused on re-launch, is written atomically.
+- **The C11 plant fails closed (m3).** A NaN mean, a NaN SE or SE ≤ 0 is not a catch.
+- **code_moved (m5, m6).** A git error raises; renames are listed by their old path; untracked and ignored `.py`/`.sh`
+  are listed (state/ excluded); the check runs before every child process of a stage, not only at its start.
+- **Launch and inputs (review notes (a)–(e)).** A fresh stage refuses a `LAUNCH_HASH` that is unset or not HEAD;
+  `inject` re-verifies every `data/*.npy` against the committed manifest; `fg` requires the committed K1 gate to read
+  PASS; the reducer never reads `*.tmp.npz`; and **the step-4 lock file gains `venv_sha256`** (python version plus the
+  sorted name==version list of every installed distribution, `python benchmark/t2_lock.py venv`), checked at every stage
+  start and before every child.
+- **Y1 foreground NaN (Q2).** `evaluate.read_triggers` refuses a non-finite time, stat or var.
+- **The ablation's detecting path (Q1)** is exercised by `tools/t2_ablation_test.py` (1.05×, 1.00×, 0.95×).
+- **§7 "no retry" after a correctness stop stays procedural**, recorded, not enforced in code.
