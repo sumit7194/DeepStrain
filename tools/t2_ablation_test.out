@@ -1,0 +1,5 @@
+ok   (1) full = 1.05 x shortcut -> detected: full_only 33, short_only 0, dR_point +0.0547, dR_ci90 [+0.0325, +0.0814], thr_cascade 62.508
+ok   (2) full = shortcut -> nothing (control): full_only 0, short_only 0, dR_point +0.0000, dR_ci90 [+0.0000, +0.0000], thr_cascade 62.508
+ok   (3) full = 0.95 x shortcut -> detected, other sign: full_only 0, short_only 33, dR_point -0.0568, dR_ci90 [-0.1027, -0.0338], thr_cascade 62.508
+ok   the empty stub dirs the imports create are removed
+4 passed, 0 failed (of 4)
