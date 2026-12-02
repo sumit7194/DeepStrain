@@ -897,3 +897,53 @@ from the same snapshot). It is validated for s2bg trees only. Its rules, all of 
 - **Y1 foreground NaN (Q2).** `evaluate.read_triggers` refuses a non-finite time, stat or var.
 - **The ablation's detecting path (Q1)** is exercised by `tools/t2_ablation_test.py` (1.05×, 1.00×, 0.95×).
 - **§7 "no retry" after a correctness stop stays procedural**, recorded, not enforced in code.
+
+### A6.12 The resume control's evidence, f64_seconds, and the second fresh review's fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
+
+A6.11 stands as approved. This adds to it; nothing here changes a bar, threshold, x\*, p, L, K, N_BOOT, segment count,
+injection design or prediction. All changes are in code frozen at the step-4 commit, which has not been made.
+
+**The resume control** (`tools/t2_resume_compare.py` **at commit 3759fac**; A6.11's rules 1–10 stand, with these
+additions):
+- **Rule 1 adds one dropped key, `f64_seconds`.** Its only writer is `coh2t_drive.py:1986`, in the C12 float64
+  arbitration record of a box's `meta`: `f64_seconds=round(time.time() - t0, 1)`, the wall-clock time of the float64
+  re-run, and nothing else. Without the drop, any C12 arbitration in an s2bg box makes the comparison FAIL, and a known
+  false alarm trains everyone to wave FAILs through. A new writer of the key name in a data file requires re-validating
+  rule 1, as for `at` and `adopted`.
+- **Rule 3 is tightened.** The compared stage's own done marker must exist on BOTH sides. "Neither" now fails, because
+  two trees that stopped at the same point would otherwise pass.
+- **Rule 8 is tightened.** The evidence of interruption must come from tree A's own run:
+  - the log's `RESUME stage <stage> (first started X)` carries X = the wall-clock part of A's `<stage>.started`;
+  - A's and B's `.started` differ, so A and B are two runs;
+  - at least one `RESUME skip` follows the RESUME line;
+  - for s2bg, a **box-level resume is required**: a `BOXLOOP <kinds>: N boxes left at launch` line (written by
+    `t2_fresh.run_kinds`) before the RESUME line, and one for the same kinds after it with 0 < M < N. That means at
+    least one box was written before the interruption and at least one was left.
+
+  Otherwise the comparison is VACUOUS and FAILS. The stub's s2bg runs use log names carrying the attempt number, so no
+  log is reused.
+- **Rule 10's self-test** (on a real stub tree) adds cases for each of these. A log whose first-started is not A's, one
+  shared `.started`, no box-level resume, no BOXLOOP lines, another stage's RESUME lines, and the done marker missing on
+  both sides each FAIL. A differing `meta.c12.f64_seconds` PASSES and is listed. 31 cases.
+
+**The second fresh review's fixes** (dev commits 83d7620 and 3759fac, to reach main after stub attempt 16):
+- **code_moved does not depend on a daemon (review 2, MAJOR 1).**
+  - git runs with `core.fsmonitor=false`.
+  - The pathspec excludes exactly the paths the fresh sandbox denies, taken from `dataset.py`'s own deny list, while
+    the allowlisted reads inside them stay checked.
+  - Before this, under the fresh profile with no fsmonitor daemon vouching, `git diff` listed all 192 tracked tuning
+    files as changed, with rc 0. That is a spurious mid-stage refusal.
+  - A static test asserts that no tracked `.py` or `.sh` lies under any excluded path, so the exclusion cannot hide
+    code. An in-profile test with fsmonitor forced off shows both halves: nothing is listed spuriously, and a planted
+    untracked `.py` and a modified tracked code file are listed.
+  - Wording: code_moved checks every TRACKED file under the code dirs, of any kind, and untracked or ignored `.py`/`.sh`.
+- **The code and venv check also runs after every child and before the stage done marker** (MINOR 2), so no marker
+  records a step that ran while code moved.
+- **Commit checks fail closed on a git error** (MINOR 6): `committed()` and the verdict's gates-commit check.
+- **Power-loss durability** (MINOR 7).
+  - One `atomic_write` (temp file, fsync, rename, fsync the directory) is used for step markers, `.started`, stage
+    done markers, the K1 plan, sizing and gate, the Y0 csv, the gates and the verdict.
+  - An empty or unparsable step marker or `.started` gives a named `STOP (resume)` line, not a traceback.
+- **`publish_y1` skips temp leftovers** (NOTE 9).
+- **Recorded limit, not changed** (NOTE 8): `venv_sha256` covers each installed distribution's name and version only,
+  so an in-place edit inside site-packages would not be seen.
