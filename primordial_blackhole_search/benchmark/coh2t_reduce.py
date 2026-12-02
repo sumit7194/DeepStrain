@@ -28,6 +28,7 @@ Conventions fixed here (all already registered or ruled; listed so nothing is im
 """
 import glob
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -83,6 +84,11 @@ def distance(found, dc, w=None, dc_lo=5.0, dc_hi=500.0):
 
 
 # ------------------------------------------------------------------ reduce
+def box_files(l_max):
+    """The stage-2 box records to reduce, never a temp leftover (`*.tmp.npz`; T2 review note (d))."""
+    return sorted(f for f in glob.glob(str(OUT / f"L{l_max}" / "box_*.npz")) if ".tmp" not in os.path.basename(f))
+
+
 def reduce(l_max):
     import coh2t
     from pycbc.psd.variation import find_trigger_value
@@ -104,8 +110,7 @@ def reduce(l_max):
         assert np.isfinite(v).all(), "non-finite v"
         return v
     out = {}
-    files = sorted(glob.glob(str(OUT / f"L{l_max}" / "box_*.npz")))
-    for f in files:
+    for f in box_files(l_max):
         z = np.load(f, allow_pickle=False)
         meta = json.loads(str(z["meta"]))
         kind = meta["kind"]

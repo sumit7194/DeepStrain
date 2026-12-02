@@ -106,7 +106,9 @@ def make_plan(r):
                                              slots=[D.SEED, 25, r]),
                exhausted=0, boxes=sorted({c["tid"] for c in picks}), candidates=picks)
     STATE.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(res))
+    tmp = out.with_suffix(".tmp")                                   # atomic: reused on re-launch (A6.4; review M2)
+    tmp.write_text(json.dumps(res))
+    os.replace(tmp, out)
     D.log(f"k1mt plan r{r}: {len(picks)} samples over {len(res['boxes'])} boxes, 0 slot exhaustions")
     return res
 

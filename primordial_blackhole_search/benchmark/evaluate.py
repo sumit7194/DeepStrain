@@ -49,6 +49,8 @@ def read_triggers(path, fixed_var=None):
     with open(path) as f:
         rows = [(float(r["time"]), float(r["stat"]), float(r["var"])) for r in csv.DictReader(f)]
     tr = np.array(rows).reshape(-1, 3)
+    if not np.isfinite(tr).all():                # a NaN stat would drop out of every '>' count silently (T2 review Q2)
+        raise ValueError(f"{path.name}: non-finite time / stat / var in {int((~np.isfinite(tr)).any(1).sum())} row(s)")
     if len(tr) and not ((tr[:, 2] > 0) & (tr[:, 2] <= VAR_MAX)).all():
         raise ValueError(f"{path.name}: var must lie in (0, {VAR_MAX}] s")
     if fixed_var is not None:

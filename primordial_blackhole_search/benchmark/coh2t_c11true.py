@@ -80,7 +80,10 @@ def plant_caught(rec):
     true-lag gate FAILS it, i.e. |mean - 30| > 3 SE in H1 OR L1. Recomputed from the per-detector entries; the file's
     own `caught` field (every detector) is an unregistered criterion and is not read."""
     assert rec.get("mode") == "plant", "not a plant record"
-    return not all(rec[f"{d}_true"]["within_3se"] for d in ("H1", "L1"))
+    ent = [rec[f"{d}_true"] for d in ("H1", "L1")]
+    if not all(np.isfinite(e["mean"]) and np.isfinite(e["se"]) and e["se"] > 0 for e in ent):
+        return False                         # a NaN / zero-SE plant statistic is not a catch (fails closed; review m3)
+    return not all(e["within_3se"] for e in ent)
 
 
 def main(mode):

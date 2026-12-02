@@ -12,6 +12,7 @@ stage is inside the sandbox profile (dataset.py) and the launch guard.
 Commits required between stages (refused otherwise): the fetched manifest's sha256 before `inject` (and so before any
 Y0, Y1 or S2 step); the K1 gate before `fg`; the gates before `verdict` (t2_verdict.py enforces that one).
 """
+import csv
 import hashlib
 import json
 import os
@@ -22,6 +23,7 @@ import time
 from pathlib import Path
 
 import dataset as DS
+import t2_lock as LK
 
 B = DS.B
 PY = sys.executable
@@ -43,8 +45,21 @@ def log(msg):
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] T2FRESH {msg}", flush=True)
 
 
+LOCK_H = None                     # the step-4 lock commit, set by preamble(); every child re-checks code and venv
+
+
+def recheck():
+    """Before every child (review m6, the Bridge 2026-12-02): code unchanged since the lock commit (A6.6/A6.10) and the
+    venv's package list unchanged since the lock. A stage that runs for days cannot pick up a code change mid-stage."""
+    assert LOCK_H is not None, "a child process before the stage preamble"
+    moved = LK.code_moved(LOCK_H) + LK.venv_moved(LOCK_H)
+    if moved:
+        raise SystemExit(f"REFUSED: changed since the step-4 lock commit {LOCK_H[:12]}: {moved[:8]} (A6.6, A6.10)")
+
+
 def run(*args):
     """One child process; a non-zero exit stops the stage."""
+    recheck()
     t0 = time.time()
     log(f"START {' '.join(map(str, args))}")
     rc = subprocess.run([PY, "-u", *map(str, args)], env=ENV, cwd=B.parent).returncode
@@ -191,17 +206,66 @@ def preamble(stage):
     if bad:
         raise SystemExit(f"REFUSED: {bad} set in the launching environment; a fresh stage takes no output-path override "
                          "(A6.8). Unset it and re-launch.")
-    import t2_lock as LK
+    global LOCK_H
+    lh, head = os.environ.get("LAUNCH_HASH", ""), LK.git_ok("rev-parse", "HEAD").strip()
+    if len(lh) < 7 or not head.startswith(lh):                         # review note (a), the Bridge 2026-12-02
+        raise SystemExit(f"REFUSED: LAUNCH_HASH={lh!r} does not name HEAD {head[:12]}; launch a fresh stage through "
+                         "tools/guarded_launch.sh and benchmark/run.sh")
     h = LK.lock_commit()
-    moved = LK.code_moved(h)
+    moved = LK.code_moved(h) + LK.venv_moved(h)
     if moved:
-        raise SystemExit(f"REFUSED: code changed since the step-4 lock commit {h[:12]}: {moved[:8]} (A6.6)")
+        raise SystemExit(f"REFUSED: changed since the step-4 lock commit {h[:12]}: {moved[:8]} (A6.6)")
+    LOCK_H = h
     seedrec = ""
     if ORDER.index(stage) > ORDER.index("inject"):                     # A6.3: every stage that reads the table
         import injections as I
         rec = I.table_check()
         seedrec = f"; injections.csv seed {rec['seed']} and sha256 {rec['table_sha256'][:12]} verified"
-    log(f"PREAMBLE ok: lock commit {h[:12]}, code unchanged since; no inherited override{seedrec}")
+    log(f"PREAMBLE ok: lock commit {h[:12]}, code and venv unchanged since; launched at HEAD; no inherited "
+        f"override{seedrec}")
+
+
+def fetch_complete():
+    """The fetch step's completion check (review M1): fetch.py exits 0 on a PAUSE, so rc 0 is not completion."""
+    man = json.loads(DS.MANIFEST.read_text())
+    n, want = len(man["sha256"]), 2 * len(man["test"])
+    return n == want, (f"fetch incomplete: {n} of {want} units (a PAUSE or a failure); no done marker written, "
+                       "re-launch the fetch stage to resume")
+
+
+def oracle_complete():
+    """Y0's completion check (review M1): oracle_snr.py exits 0 without writing its csv when a segment is missing."""
+    p = DS.RESULTS / "oracle_snr.csv"
+    if not p.exists():
+        return False, "oracle_snr.csv not written (a segment's strain missing?); no done marker written"
+    with open(DS.INJ) as f:
+        want = sum(1 for _ in csv.DictReader(f))
+    with open(p) as f:
+        got = sum(1 for _ in csv.DictReader(f))
+    return got == want, f"oracle_snr.csv has {got} rows, the injection table {want}"
+
+
+def oracle_step():
+    step(B / "oracle_snr.py", once=[DS.RESULTS / "oracle_snr.csv"], check=oracle_complete)
+
+
+def verify_data():
+    """Before inject (review note (b)): every fetched unit is on disk and hashes to the committed manifest."""
+    man = json.loads(DS.MANIFEST.read_text())
+    keys = [f"{d}_{g}" for g in man["test"] + man["dev"] for d in ("H1", "L1")]
+    assert sorted(man["sha256"]) == sorted(keys), f"manifest sha256 units {len(man['sha256'])} != {len(keys)} expected"
+    bad = [k for k in keys if not (DS.DATA / f"{k}.npy").is_file()
+           or sha(DS.DATA / f"{k}.npy") != man["sha256"][k]["npy_sha256"]]
+    assert not bad, f"strain differs from the committed manifest (missing or changed): {bad[:6]}"
+    log(f"data: {len(keys)} units hash to the committed manifest")
+
+
+def require_k1_pass():
+    """Before fg (review note (c)): the committed K1 gate must read PASS, not merely exist."""
+    p = DS.RESULTS / "coh2t" / "t2" / "k1mt_gate.json"
+    assert committed(p), "commit the fresh K1 gate first (6c)"
+    g = json.loads(p.read_text())["gate_p16"]
+    assert g["passed"] is True, f"the K1 gate FAILED (gate_p16.passed = {g['passed']}): T2 NOT PASSED, no fg (§7)"
 
 
 def main():
@@ -234,11 +298,10 @@ def main():
     if stage == "init":
         step(B / "fetch.py", "fresh_init", once=[DS.MANIFEST])
     elif stage == "fetch":
-        step(B / "fetch.py", "fetch")
-        man = json.loads(DS.MANIFEST.read_text())
-        assert len(man["sha256"]) == 2 * len(man["test"]), "fetch incomplete"
+        step(B / "fetch.py", "fetch", check=fetch_complete)
     elif stage == "inject":
         assert committed(DS.MANIFEST), "commit the fetched manifest (sha256) first: §1, before any Y0 / Y1 / S2 step"
+        verify_data()
         step(B / "injections.py", "table", "--lock", a[1], once=[DS.INJ], outs=[DS.STATE / "seed.json"])
     elif stage == "y1bg":                                                      # 6(a)
         step(B / "y1_bank.py", "noise")
@@ -273,8 +336,8 @@ def main():
         for f in (DS.STATE / "coh2t" / "k1").glob("pyc_*.npy"):               # disk (b): the last FIR realisation
             f.unlink()
     elif stage == "fg":                                                        # 6(d)
-        assert committed(T2 / "k1mt_gate.json"), "commit the fresh K1 gate first (6c)"
-        step(B / "oracle_snr.py")                                              # Y0
+        require_k1_pass()
+        oracle_step()                                                          # Y0
         step(B / "y1_fgdrive.py")                                              # Y1-fg
         step(B / "y1_bank.py", "submit")                                       # asserts the bg part (A3.4)
         publish_y1("fg_*.json")

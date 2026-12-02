@@ -16,6 +16,21 @@
   A6.2b  the STUB bypass cannot fire when SET != fresh_stub, even with T2_STUB_NOCOMMIT=1
   A6.6   code_moved: a code change after the lock commit is listed; a change under the fresh root is not
   A6.8   t2_fresh refuses an inherited COH2T_OUTDIR / COH2T_FULL_OUT / COH2T_BOXES
+Review round 1 (the Bridge's GO 2026-12-02; each case can fail, and the M1 cases show both halves):
+  M1     the fetch STAGE PAUSEd leaves NO fetch done marker (fetch.py exits 0 on PAUSE); the re-launch completes and
+         writes it. oracle_snr's step with a segment missing: no csv, NO marker; completed: csv + marker
+  M2     a K1 plan write killed half-way leaves no plan file (atomic), and the next make_plan writes a parsing one
+  m3     plant_caught on a NaN mean, a NaN SE or SE = 0 -> NOT caught (fails closed)
+  m5     code_moved: a git error raises; a code file renamed into the fresh root is listed; untracked and ignored
+         .py / .sh are listed, state/ and non-code untracked files are not
+  m6     a child process is refused when code or the venv moved mid-stage
+  (a)    a fresh stage without LAUNCH_HASH, or naming another commit, is refused; (e) a venv differing from the lock's
+         venv_sha256 is refused at the stage start
+  (b)    inject's data check: clean units pass; a changed byte, a missing file, a missing unit each refused
+  (c)    fg's K1 check: a committed gate reading FAIL is refused; uncommitted refused; PASS passes
+  (d)    coh2t_reduce.box_files never returns *.tmp.npz
+  Q2     evaluate.read_triggers refuses a non-finite stat / time / var
+Run at a clean HEAD: the stage cases launch t2_fresh.py, whose preamble refuses uncommitted code.
     T2_SET=fresh_stub T2_TEST=1 primordial_blackhole_search/.venv/bin/python tools/t2_a6_test.py"""
 import json
 import os
@@ -128,14 +143,15 @@ try:
         out.unlink()
     DS.TUNING_GRIDS = real_tg
     # ---------------- A6.2 Reading A
-    rec = lambda h, l: dict(mode="plant", H1_true=dict(within_3se=h), L1_true=dict(within_3se=l))
+    rec = lambda h, l: dict(mode="plant", H1_true=dict(within_3se=h, mean=31.7, se=0.63),
+                            L1_true=dict(within_3se=l, mean=32.6, se=0.62))
     check("A6.2 both within 3 SE -> NOT caught", C11.plant_caught(rec(True, True)) is False)
     check("A6.2 L1 outside -> caught (Reading A)", C11.plant_caught(rec(True, False)) is True)
     check("A6.2 H1 outside -> caught", C11.plant_caught(rec(False, True)) is True)
     T2 = DS.RESULTS / "coh2t" / "t2"
     T2.mkdir(parents=True, exist_ok=True)
-    (T2 / "c11true_plant.json").write_text(json.dumps(dict(rec(True, True), H1_true=dict(within_3se=True, z=1.0),
-                                                           L1_true=dict(within_3se=True, z=2.0))))
+    (T2 / "c11true_plant.json").write_text(json.dumps(dict(rec(True, True), H1_true=dict(within_3se=True, z=1.0, mean=30.6, se=0.6),
+                                                           L1_true=dict(within_3se=True, z=2.0, mean=31.2, se=0.6))))
     env = {k: v for k, v in os.environ.items() if k != "T2_STUB_NOCOMMIT"}
     r = subprocess.run([sys.executable, "-u", str(BM / "coh2t_c11true.py"), "valid"], cwd=BM.parent, env=env,
                        capture_output=True, text=True)
@@ -221,6 +237,26 @@ try:
         check("A6.6 an uncommitted code change is listed", LK.code_moved(h_lock) == ["tools/x.py"], LK.code_moved(h_lock))
         sh(td, "git", "commit", "-qam", "code change")
         check("A6.6 a committed code change after the lock is listed", LK.code_moved(h_lock) == ["tools/x.py"])
+        hit, msg = raises(lambda: LK.code_moved("0" * 40), "failed (rc")
+        check("m5 a git error raises (it used to read as 'nothing moved')", hit, msg)
+        (td / "tools" / "y.py").write_text("b = 1\n")
+        sh(td, "git", "add", ".")
+        sh(td, "git", "commit", "-qm", "y")
+        h_y = sh(td, "git", "rev-parse", "HEAD")
+        sh(td, "git", "mv", "tools/y.py", f"{root_rel}/y.py")
+        sh(td, "git", "commit", "-qm", "move y into the fresh root")
+        check("m5 a code file renamed into the fresh root is listed (its old path)", "tools/y.py" in LK.code_moved(h_y),
+              LK.code_moved(h_y))
+        h_now = sh(td, "git", "rev-parse", "HEAD")
+        (td / ".gitignore").write_text("ign.py\n")
+        (td / "tools" / "new.py").write_text("")
+        (td / "tools" / "ign.py").write_text("")
+        (td / "tools" / "state").mkdir()
+        (td / "tools" / "state" / "s.py").write_text("")
+        (td / "tools" / "d.npz").write_text("")
+        got = LK.code_moved(h_now)
+        check("m5 untracked and ignored code listed; state/ and non-code untracked not",
+              got == ["tools/ign.py", "tools/new.py"], got)
     def lock_repo(*locks):
         """A throwaway repo whose commits each write reports/stepT2_lock.json (None = delete it); returns its path."""
         td = Path(tempfile.mkdtemp())
@@ -255,6 +291,163 @@ try:
                            env=dict(os.environ, **{v: "/tmp/x"}), capture_output=True, text=True)
         check(f"A6.8 inherited {v} refused", r.returncode != 0 and "REFUSED" in r.stderr and v in r.stderr,
               (r.stdout + r.stderr).strip().splitlines()[-1][-150:])
+    # ---------------- review round 1 (the Bridge's GO 2026-12-02)
+    import t2_fresh as TF
+    import coh2t_k1mt as K
+    import coh2t_reduce as RD
+    import evaluate as E
+    HEAD = sh(DS.B.parent.parent, "git", "rev-parse", "HEAD")
+    VENV = LK.venv_sha256()
+    os.environ.update(T2_STUB_LOCK=HEAD, T2_STUB_VENV=VENV)
+    MK = DS.STATE / "t2_fresh"
+    # m3
+    nan = float("nan")
+    for name, h1 in (("NaN mean", dict(within_3se=False, mean=nan, se=0.6)), ("NaN SE", dict(within_3se=False, mean=40.0, se=nan)),
+                     ("SE = 0", dict(within_3se=False, mean=40.0, se=0.0))):
+        r_ = dict(mode="plant", H1_true=h1, L1_true=dict(within_3se=True, mean=30.1, se=0.6))
+        check(f"m3 plant_caught with {name} -> NOT caught (the old rule called it caught)", C11.plant_caught(r_) is False)
+    # Q2
+    trig = DS.ROOT / "trig.csv"
+    trig.write_text("time,stat,var\n1.0,8.0,1.0\n2.0,9.0,1.0\n")
+    check("Q2 read_triggers: a finite file reads", len(E.read_triggers(trig)) >= 1)
+    for col, row in (("stat", "3.0,nan,1.0"), ("time", "nan,7.0,1.0"), ("stat", "4.0,inf,1.0")):
+        trig.write_text(f"time,stat,var\n1.0,8.0,1.0\n{row}\n")
+        try:
+            E.read_triggers(trig)
+            hit, msg = False, "did not raise"
+        except ValueError as e:
+            hit, msg = "non-finite" in str(e), str(e)
+        check(f"Q2 read_triggers refuses a non-finite {col} ({row})", hit, msg)
+    trig.unlink()
+    # (d)
+    bd = RD.OUT / "L128"
+    bd.mkdir(parents=True, exist_ok=True)
+    for n in ("box_0001_bg.npz", "box_0002_bg.tmp.npz", "box_0003_bg.npz.tmp"):
+        (bd / n).write_text("")
+    got = [Path(f).name for f in RD.box_files(128)]
+    check("(d) box_files skips *.tmp.npz", got == ["box_0001_bg.npz"], got)
+    shutil.rmtree(bd)
+    # M2
+    K.build, K.twins_all = (lambda r, tw: ([], [])), (lambda: [])
+    real_wt = Path.write_text
+
+    def half(self, data, *a, **k):
+        real_wt(self, data[: len(data) // 2], *a, **k)
+        raise OSError("simulated power loss mid-write")
+    Path.write_text = half
+    try:
+        K.make_plan(7)
+        hit = False
+    except OSError:
+        hit = True
+    finally:
+        Path.write_text = real_wt
+    check("M2 a K1 plan write killed half-way leaves no plan file", hit and not K.plan_path(7).exists(),
+          f"raised {hit}, plan exists {K.plan_path(7).exists()}")
+    K.make_plan(7)
+    check("M2 the next make_plan writes a plan that parses", json.loads(K.plan_path(7).read_text())["r"] == 7)
+    # m6
+    TF.LOCK_H, TF.STAGE = HEAD, "fg"
+    real_cm, real_vs = LK.code_moved, LK.venv_sha256
+    LK.code_moved = lambda h: ["tools/x.py"]
+    hit, msg = raises(lambda: TF.run(BM / "t2_lock.py", "venv"), "REFUSED")
+    check("m6 a child is refused when code moved mid-stage", hit and "tools/x.py" in msg, msg)
+    LK.code_moved = real_cm
+    LK.venv_sha256 = lambda: "0" * 64
+    hit, msg = raises(lambda: TF.run(BM / "t2_lock.py", "venv"), "venv package list")
+    check("m6 a child is refused when the venv moved mid-stage", hit, msg)
+    LK.venv_sha256 = real_vs
+    hit, msg = raises(lambda: TF.run(BM / "t2_lock.py", "venv"), "REFUSED")
+    check("m6 control: unchanged code and venv -> the child runs", not hit, msg)
+    # (c)
+    T2.mkdir(parents=True, exist_ok=True)
+    os.environ["T2_STUB_NOCOMMIT"] = "1"
+    for passed, want in ((False, "K1 gate FAILED"), (True, None)):
+        (T2 / "k1mt_gate.json").write_text(json.dumps(dict(gate_p16=dict(passed=passed))))
+        hit, msg = raises(TF.require_k1_pass, want or "@@")
+        check(f"(c) fg K1 check, committed gate passed={passed}", hit if want else msg == "did not raise", msg)
+    os.environ.pop("T2_STUB_NOCOMMIT")
+    hit, msg = raises(TF.require_k1_pass, "commit the fresh K1 gate first")
+    check("(c) fg K1 check, gate not committed -> refused", hit, msg)
+    (T2 / "k1mt_gate.json").unlink()
+    # (b)
+    g0 = segs[0]
+    DS.DATA.mkdir(parents=True, exist_ok=True)
+    units = {}
+    for d in ("H1", "L1"):
+        f = DS.DATA / f"{d}_{g0}.npy"
+        np.save(f, np.arange(16, dtype=np.float32))
+        units[f"{d}_{g0}"] = dict(npy_sha256=__import__("hashlib").sha256(f.read_bytes()).hexdigest())
+    man_saved = DS.MANIFEST.read_text()
+    DS.MANIFEST.write_text(json.dumps(dict(test=[g0], dev=[], sha256=units)))
+    hit, msg = raises(TF.verify_data, "@@")
+    check("(b) inject data check: clean units pass", msg == "did not raise", msg)
+    f = DS.DATA / f"L1_{g0}.npy"
+    good = f.read_bytes()
+    f.write_bytes(good[:-1] + bytes([good[-1] ^ 1]))
+    hit, msg = raises(TF.verify_data, "strain differs")
+    check("(b) a changed byte is refused", hit and f"L1_{g0}" in msg, msg)
+    f.unlink()
+    hit, msg = raises(TF.verify_data, "strain differs")
+    check("(b) a missing file is refused", hit, msg)
+    f.write_bytes(good)
+    DS.MANIFEST.write_text(json.dumps(dict(test=[g0], dev=[], sha256={k: v for k, v in units.items() if k.startswith("H1")})))
+    hit, msg = raises(TF.verify_data, "manifest sha256 units")
+    check("(b) a unit missing from the manifest is refused", hit, msg)
+    DS.MANIFEST.write_text(man_saved)
+    shutil.rmtree(DS.DATA)
+    # M1, oracle_snr (in-process step, the real oracle_snr.py as the child)
+    TF.STAGE, TF._SEEN = "fg", set()
+    import csv as _csv
+    with open(I.TABLE) as f:
+        trows = list(_csv.DictReader(f))
+    tag = __import__("hashlib").sha256(I.TABLE.read_bytes()).hexdigest()
+    ck = DS.STATE / "oracle"
+    ck.mkdir(parents=True, exist_ok=True)
+    for g in segs:
+        if g != segs[-1]:
+            (ck / f"{g}.json").write_text(json.dumps(dict(table_sha256=tag, **{r["id"]: dict(H1=1.0, L1=1.0, net=1.4142)
+                                                                              for r in trows if int(r["segment"]) == g})))
+    omk = TF.marker("oracle_snr.py")
+    hit, msg = raises(TF.oracle_step, "oracle_snr.csv not written")
+    check("M1 oracle_snr with a segment missing: no csv, NO done marker", hit and not omk.exists()
+          and not (DS.RESULTS / "oracle_snr.csv").exists(), msg)
+    (ck / f"{segs[-1]}.json").write_text(json.dumps(dict(table_sha256=tag, **{r["id"]: dict(H1=1.0, L1=1.0, net=1.4142)
+                                                                         for r in trows if int(r["segment"]) == segs[-1]})))
+    TF._SEEN = set()
+    hit, msg = raises(TF.oracle_step, "@@")
+    n_csv = sum(1 for _ in _csv.DictReader(open(DS.RESULTS / "oracle_snr.csv"))) if (DS.RESULTS / "oracle_snr.csv").exists() else 0
+    check("M1 oracle_snr completed: csv with every row, done marker written", msg == "did not raise" and omk.exists()
+          and n_csv == len(trows), f"{msg}; marker {omk.exists()}; rows {n_csv}/{len(trows)}")
+    # M1 fetch stage, (a), (e): t2_fresh.py launched as a stage
+    DS.MANIFEST.write_text(json.dumps(dict(test=[g0], dev=[], sha256={})))
+    MK.mkdir(parents=True, exist_ok=True)
+    (MK / "init").write_text("2026-12-02 00:00:00")
+    env0 = dict(os.environ, LAUNCH_HASH=HEAD)
+
+    def stage(env):
+        r = subprocess.run([sys.executable, "-u", str(BM / "t2_fresh.py"), "fetch"], cwd=BM.parent, env=env,
+                           capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+    for name, env, want in (("without LAUNCH_HASH", {k: v for k, v in env0.items() if k != "LAUNCH_HASH"}, "LAUNCH_HASH"),
+                            ("naming another commit", dict(env0, LAUNCH_HASH="0000000"), "LAUNCH_HASH"),
+                            ("with a venv differing from the lock's", dict(env0, T2_STUB_VENV="0" * 64), "venv package list")):
+        rc, out = stage(env)
+        check(f"(a)/(e) a fresh stage {name} is refused", rc != 0 and "REFUSED" in out and want in out
+              and not (MK / "fetch.started").exists(), out.strip().splitlines()[-1][-150:])
+    fmk = MK / "steps" / "fetch" / "fetch.py__fetch.json"
+    pause = DS.STATE / "PAUSE"
+    pause.write_text("")
+    rc, out = stage(env0)
+    check("M1 fetch stage PAUSEd: fetch.py exits 0, the stage fails its check, NO fetch done marker",
+          rc != 0 and "PAUSE flag present" in out and "fetch incomplete" in out and not fmk.exists()
+          and not (MK / "fetch").exists(), out.strip().splitlines()[-1][-150:])
+    pause.unlink()
+    DS.MANIFEST.write_text(json.dumps(dict(test=[g0], dev=[], sha256=units)))   # as if the re-launch fetched both units
+    rc, out = stage(env0)
+    check("M1 fetch stage re-launched: completes, writes the step marker and the stage done marker",
+          rc == 0 and "RESUME stage fetch" in out and fmk.exists() and (MK / "fetch").exists(),
+          out.strip().splitlines()[-1][-150:])
 finally:
     assert DS.ROOT.name == "fresh_stub" and DS.ROOT.parent == DS.B
     shutil.rmtree(DS.ROOT, ignore_errors=True)

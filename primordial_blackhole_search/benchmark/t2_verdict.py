@@ -200,6 +200,18 @@ def band_of(R, lo, hi):
     return band, cond
 
 
+def ablation_of(full, short):
+    """The shortcut ablation (A6.7, reported only): paired, since both evaluate_config calls used the same rng seed."""
+    dR = full["boot"] - short["boot"]                                   # paired: identical rng, identical resamples
+    fd, sd = full["detected"], short["detected"]
+    return dict(R=short["R_tune"], ci90=short["ci90"], d_cascade=short["d_cascade"],
+                discordant_full_only=int((fd & ~sd).sum()), discordant_short_only=int((sd & ~fd).sum()),
+                dR_point=full["R_tune"] - short["R_tune"],
+                dR_ci90=[float(np.quantile(dR, 0.05)), float(np.quantile(dR, 0.95))],
+                note="reported only, no bar (A6.7): the paths differ only in fg scores; same bg, thresholds, Y1, "
+                     "rows and paired bootstrap replicates")
+
+
 def verdict():
     assert DS.FRESH, "the verdict is computed on the fresh set"
     assert not VERDICT.exists(), f"{VERDICT.name} exists: write-once"
@@ -225,13 +237,7 @@ def verdict():
     assert full["row_ids"] == short["row_ids"], "the two paths do not score the same rows"
     R, (lo, hi) = full["R_tune"], full["ci90"]
     band, cond = band_of(R, lo, hi)
-    dR = full["boot"] - short["boot"]                                   # paired: identical rng, identical resamples
-    fd, sd = full["detected"], short["detected"]
-    ablation = dict(R=short["R_tune"], ci90=short["ci90"], d_cascade=short["d_cascade"],
-                    discordant_full_only=int((fd & ~sd).sum()), discordant_short_only=int((sd & ~fd).sum()),
-                    dR_point=R - short["R_tune"], dR_ci90=[float(np.quantile(dR, 0.05)), float(np.quantile(dR, 0.95))],
-                    note="reported only, no bar (A6.7): the paths differ only in fg scores; same bg, thresholds, Y1, "
-                         "rows and paired bootstrap replicates")
+    ablation = ablation_of(full, short)
     if cond["overlap"] or cond["mirror"]:                                 # A6.9: which segments carry R
         cond["per_segment_R_leave_one_out"] = full["loo_R"]
     out = dict(R_fresh=R, ci90=[lo, hi], band=f"{band} (O3b out-of-era test; not an O3a replication)",

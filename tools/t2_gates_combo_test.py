@@ -85,8 +85,8 @@ def build():
                                                                                        ("dec_sg", "dec_train", "dec_drift")})))
     (V.T2 / "k1mt_gate.json").write_text(json.dumps(dict(gate_p16=dict(passed=True))))
     (V.T2 / "c11true_valid.json").write_text(json.dumps(dict(passed=True)))
-    (V.T2 / "c11true_plant.json").write_text(json.dumps(dict(mode="plant", H1_true=dict(within_3se=True, z=2.7),
-                                                             L1_true=dict(within_3se=False, z=4.2))))   # Reading A: caught
+    (V.T2 / "c11true_plant.json").write_text(json.dumps(dict(mode="plant", H1_true=dict(within_3se=True, z=2.7, mean=31.73, se=0.632),
+                                                             L1_true=dict(within_3se=False, z=4.2, mean=32.57, se=0.619))))   # Reading A: caught
     D.STATE.mkdir(parents=True, exist_ok=True)
     (D.STATE / "plan.json").write_text(json.dumps(dict(candidates=[dict(kind="bg", valid=True)] * 10)))
     (D.OUT / "N1.json").write_text(json.dumps(dict(passed=True)))
