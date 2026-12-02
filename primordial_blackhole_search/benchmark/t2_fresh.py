@@ -265,7 +265,13 @@ def require_k1_pass():
     p = DS.RESULTS / "coh2t" / "t2" / "k1mt_gate.json"
     assert committed(p), "commit the fresh K1 gate first (6c)"
     g = json.loads(p.read_text())["gate_p16"]
-    assert g["passed"] is True, f"the K1 gate FAILED (gate_p16.passed = {g['passed']}): T2 NOT PASSED, no fg (§7)"
+    if g["passed"] is True:
+        return
+    if DS.SET == "fresh_stub" and os.environ.get("T2_STUB_NOCOMMIT") == "1":     # tests only, as the C11 / verdict STUBs
+        log("STUB: the K1 gate failed on capped stub inputs; a real run stops here with T2 NOT PASSED (§7). fg runs "
+            "below only to exercise the code path.")
+        return
+    raise AssertionError(f"the K1 gate FAILED (gate_p16.passed = {g['passed']}): T2 NOT PASSED, no fg (§7)")
 
 
 def main():

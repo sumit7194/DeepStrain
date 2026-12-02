@@ -27,7 +27,8 @@ Review round 1 (the Bridge's GO 2026-12-02; each case can fail, and the M1 cases
   (a)    a fresh stage without LAUNCH_HASH, or naming another commit, is refused; (e) a venv differing from the lock's
          venv_sha256 is refused at the stage start
   (b)    inject's data check: clean units pass; a changed byte, a missing file, a missing unit each refused
-  (c)    fg's K1 check: a committed gate reading FAIL is refused; uncommitted refused; PASS passes
+  (c)    fg's K1 check, real mode: a committed gate reading FAIL is refused (the stub flag set or not), PASS passes;
+         in the test stub with the flag a FAIL prints a STUB line and fg goes on; uncommitted refused
   (d)    coh2t_reduce.box_files never returns *.tmp.npz
   Q2     evaluate.read_triggers refuses a non-finite stat / time / var
 Run at a clean HEAD: the stage cases launch t2_fresh.py, whose preamble refuses uncommitted code.
@@ -361,11 +362,23 @@ try:
     check("m6 control: unchanged code and venv -> the child runs", not hit, msg)
     # (c)
     T2.mkdir(parents=True, exist_ok=True)
-    os.environ["T2_STUB_NOCOMMIT"] = "1"
+    real_committed, real_set = TF.committed, DS.SET
+    TF.committed, DS.SET = (lambda p: True), "fresh_o3b"                # real mode, gate committed
+    os.environ["T2_STUB_NOCOMMIT"] = "1"                                 # the stub flag must not matter outside the stub
     for passed, want in ((False, "K1 gate FAILED"), (True, None)):
         (T2 / "k1mt_gate.json").write_text(json.dumps(dict(gate_p16=dict(passed=passed))))
         hit, msg = raises(TF.require_k1_pass, want or "@@")
-        check(f"(c) fg K1 check, committed gate passed={passed}", hit if want else msg == "did not raise", msg)
+        check(f"(c) fg K1 check, real mode (flag set), committed gate passed={passed}",
+              hit if want else msg == "did not raise", msg)
+    TF.committed, DS.SET = real_committed, real_set
+    (T2 / "k1mt_gate.json").write_text(json.dumps(dict(gate_p16=dict(passed=False))))
+    import io
+    import contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        hit, msg = raises(TF.require_k1_pass, "@@")
+    check("(c) fg K1 check, test stub with the flag, gate FAILED -> STUB line, fg goes on",
+          msg == "did not raise" and "STUB: the K1 gate failed" in buf.getvalue(), buf.getvalue()[-150:])
     os.environ.pop("T2_STUB_NOCOMMIT")
     hit, msg = raises(TF.require_k1_pass, "commit the fresh K1 gate first")
     check("(c) fg K1 check, gate not committed -> refused", hit, msg)
