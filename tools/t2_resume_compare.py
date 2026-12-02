@@ -1,26 +1,38 @@
 #!/usr/bin/env python3
-"""T2 resume control (A6.4; stub attempts 14-15, the Bridge 2026-12-02). Compares the stub tree after an INTERRUPTED and
+"""T2 resume control (A6.4; stub attempts 14-16, the Bridge 2026-12-02). Compares the stub tree after an INTERRUPTED and
 RESUMED stage (A) with the tree after the same stage run UNINTERRUPTED from the same snapshot (B). It decides a gate, so
-every allowance below is narrow and printed.
+every allowance is narrow and printed. VALIDATED FOR s2bg TREES ONLY (k1 / fg trees carry undeclared timing keys and
+were never run through it).
 
-PRE-DECLARED non-deterministic content (attempt 13's list, plus (a) and (b) from attempt 14's FAIL):
+PRE-DECLARED non-deterministic content:
   - json / npz-meta keys anywhere in a record: env, seconds, peak_footprint_mb, peak_rss_mb, at, adopted (`model` is
-    NOT dropped)
+    NOT dropped); a difference under one of these keys is allowed and LISTED
   - <state>/t2_fresh/<stage>.started: the wall-clock time of first launch; excluded
-  - (a) <state>/t2_fresh/<stage> (stage DONE marker, t2_fresh.py): must exist on both sides or neither, and on each
-    side must be exactly one "%Y-%m-%d %H:%M:%S" timestamp; its value is not compared
-  - (b) step markers <state>/t2_fresh/steps/<stage>/*.json: label equal, the recorded-file key sets equal, and each
-    recorded hash must match its own tree's file. A recorded hash may differ between A and B ONLY when that file exists
-    on both sides and compares equal under the rules here; the keys dropped to reach that equality are printed
-  - *.tmp files: listed as leftovers, never compared as output
-Everything else must be identical: other files byte-equal; .json equal after the key drops; .npz equal array by array
-(dtype, shape, exact values incl. NaN placement), `meta` as json after the key drops. Every file that is equal only
-after dropping keys is listed with the dropped key paths whose values differed. On FAIL, each difference is described.
-    python3 tools/t2_resume_compare.py <tree A> <tree B>     (exit 0 PASS, 1 FAIL)"""
+  - (a) <state>/t2_fresh/<stage> (stage DONE marker): on both sides or neither; byte-identical (the test stub writes
+    the literal "stub" into init / fetch), or a single "%Y-%m-%d %H:%M:%S" timestamp on each side (value not compared)
+  - (b) step markers <state>/t2_fresh/steps/<stage>/*.json: fields other than at/adopted equal, the recorded-file key
+    sets equal, each recorded hash matches its OWN tree's file; a recorded hash may differ between A and B ONLY when
+    that file exists on both sides and compares equal under the rules here
+  - temp files (name ending .tmp or containing .tmp.): listed as leftovers, never compared as output
+Everything else is strict:
+  - other files byte-equal, or: .json equal value by value with types (1 != 1.0 != true), -0.0 != 0.0, NaN == NaN;
+    .npz the same array names, and each array's dtype, shape and BYTES equal (NaN payloads and -0.0 included), `meta`
+    compared as json under the json rule; object arrays are refused (allow_pickle=False)
+  - the file and directory sets equal (empty directories count); a symlink or special file anywhere is a FAIL
+  - every file that differs in bytes but compares equal is listed, with the dropped keys if any
+  - the interruption must be evidenced: the resumed run's log (--resume-log) carries "RESUME stage <stage>" and at
+    least one "RESUME skip"; otherwise the compare is VACUOUS and FAILS
+Outcomes: PASS (exit 0); FAIL (exit 1); COMPARE ERROR (exit 2: the comparator could not evaluate, e.g. a file that does
+not parse). FAIL and ERROR both block.
+    python3 tools/t2_resume_compare.py --stage s2bg --resume-log <log> <tree A> <tree B>"""
+import argparse
 import hashlib
 import json
+import math
+import re
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -29,65 +41,82 @@ DROP = {"env", "seconds", "peak_footprint_mb", "peak_rss_mb", "at", "adopted"}
 STAGES = ("init", "fetch", "inject", "y1bg", "stage1bg", "s2bg", "k1", "fg", "gates", "verdict")   # t2_fresh.ORDER
 
 
-def strip(o):
-    if isinstance(o, dict):
-        return {k: strip(v) for k, v in o.items() if k not in DROP}
-    if isinstance(o, list):
-        return [strip(v) for v in o]
-    return o
+class CompareError(Exception):
+    pass
 
 
-def paths_differing(a, b, pre=""):
-    """Key paths where a and b differ (lists by index; a type or length change is reported at its own path)."""
+def leaf_equal(a, b):
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, float):
+        return (math.isnan(a) and math.isnan(b)) or (a == b and math.copysign(1, a) == math.copysign(1, b))
+    return a == b
+
+
+def jdiff(a, b, pre="", dropped=False, out=None):
+    """(kept paths, dropped paths) where a and b differ; type-strict."""
+    out = ([], []) if out is None else out
     if isinstance(a, dict) and isinstance(b, dict):
-        out = []
         for k in sorted(set(a) | set(b), key=str):
-            p = f"{pre}.{k}" if pre else str(k)
-            out += [p] if (k in a) != (k in b) else paths_differing(a[k], b[k], p)
-        return out
-    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
-        return [p for i, (x, y) in enumerate(zip(a, b)) for p in paths_differing(x, y, f"{pre}[{i}]")]
-    return [] if a == b else [pre or "<root>"]
+            p, d = (f"{pre}.{k}" if pre else str(k)), dropped or k in DROP
+            if (k in a) != (k in b):
+                out[1 if d else 0].append(p)
+            else:
+                jdiff(a[k], b[k], p, d, out)
+    elif isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            out[1 if dropped else 0].append(f"{pre}[length {len(a)} vs {len(b)}]")
+        else:
+            for i, (x, y) in enumerate(zip(a, b)):
+                jdiff(x, y, f"{pre}[{i}]", dropped, out)
+    elif not leaf_equal(a, b):
+        out[1 if dropped else 0].append(pre or "<root>")
+    return out
 
 
-def dropped_only(paths):
-    return [p for p in paths if any(part.split("[")[0] in DROP for part in p.split("."))]
-
-
-def sha(p):
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+def load_json(p, text=None):
+    try:
+        return json.loads(p.read_text() if text is None else text)
+    except (ValueError, UnicodeDecodeError) as e:
+        raise CompareError(f"{p}: does not parse as json ({e})") from e
 
 
 def compare_file(a, b):
-    """(equal, dropped key paths that differed, description of the difference if not equal)."""
-    if a.read_bytes() == b.read_bytes():
+    """(equal, dropped key paths, description of the difference)."""
+    ba, bb = a.read_bytes(), b.read_bytes()
+    if ba == bb:
         return True, [], ""
     if a.suffix == ".json":
-        ja, jb = json.loads(a.read_text()), json.loads(b.read_text())
-        diff = paths_differing(ja, jb)
-        kept = [p for p in diff if p not in dropped_only(diff)]
-        return (not kept and strip(ja) == strip(jb)), dropped_only(diff), f"json keys differ: {kept[:20]}"
+        kept, dropped = jdiff(load_json(a), load_json(b))
+        return not kept, dropped, f"json values differ at {kept[:20]}"
     if a.suffix == ".npz":
-        za, zb = np.load(a, allow_pickle=False), np.load(b, allow_pickle=False)
-        if sorted(za.files) != sorted(zb.files):
-            return False, [], f"npz arrays differ: {sorted(za.files)} vs {sorted(zb.files)}"
-        dropped, bad = [], []
-        for k in sorted(za.files):
+        try:
+            za, zb = np.load(a, allow_pickle=False), np.load(b, allow_pickle=False)
+            xa, xb = {k: za[k] for k in za.files}, {k: zb[k] for k in zb.files}     # every array read on both sides
+        except (ValueError, OSError) as e:
+            raise CompareError(f"{a.name}: npz could not be read without pickle ({e})") from e
+        if sorted(xa) != sorted(xb):
+            return False, [], f"npz array names differ: {sorted(xa)} vs {sorted(xb)}"
+        bad, dropped = [], []
+        for k in sorted(xa):
+            x, y = xa[k], xb[k]
             if k == "meta":
-                ma, mb = json.loads(str(za[k])), json.loads(str(zb[k]))
-                diff = paths_differing(ma, mb)
-                dropped += [f"meta.{p}" for p in dropped_only(diff)]
-                bad += [f"meta.{p}" for p in diff if p not in dropped_only(diff)]
-            elif za[k].dtype != zb[k].dtype or za[k].shape != zb[k].shape:
-                bad.append(f"{k}: {za[k].dtype}{za[k].shape} vs {zb[k].dtype}{zb[k].shape}")
-            elif not np.array_equal(za[k], zb[k], equal_nan=True):
-                n = int(np.sum(~((za[k] == zb[k]) | (np.isnan(za[k]) & np.isnan(zb[k]))))) \
-                    if np.issubdtype(za[k].dtype, np.inexact) else int(np.sum(za[k] != zb[k]))
-                bad.append(f"{k}: {n} element(s) differ")
-        return not bad, dropped, f"npz: {bad}"
-    ba, bb = a.read_bytes(), b.read_bytes()
+                kept, dr = jdiff(load_json(a, str(x)), load_json(b, str(y)))
+                dropped += [f"meta.{p}" for p in dr]
+                bad += [f"meta.{p}" for p in kept]
+            elif x.dtype != y.dtype or x.shape != y.shape:
+                bad.append(f"{k}: {x.dtype}{x.shape} vs {y.dtype}{y.shape}")
+            elif x.tobytes() != y.tobytes():
+                n = int(np.count_nonzero((np.ascontiguousarray(x).reshape(x.size, -1).view(np.uint8)
+                                          != np.ascontiguousarray(y).reshape(y.size, -1).view(np.uint8)).any(1)))
+                bad.append(f"{k}: {n} element(s) differ in bytes")
+        return not bad, dropped, f"npz: {bad[:20]}"
     first = next((i for i, (x, y) in enumerate(zip(ba, bb)) if x != y), min(len(ba), len(bb)))
     return False, [], f"bytes differ: sizes {len(ba)} vs {len(bb)}, first difference at offset {first}"
+
+
+def is_tmp(p):
+    return p.name.endswith(".tmp") or ".tmp." in p.name
 
 
 def is_started(p):
@@ -99,30 +128,49 @@ def is_done(p):
 
 
 def is_step(p):
-    return len(p.parts) >= 3 and p.parts[-3] == "steps" and p.parts[-4:-3] == ("t2_fresh",) and p.suffix == ".json"
+    return len(p.parts) >= 4 and p.parts[-3] == "steps" and p.parts[-4] == "t2_fresh" and p.suffix == ".json"
 
 
-def timestamp_ok(p):
+def timestamp_ok(b):
     try:
-        time.strptime(p.read_text(), "%Y-%m-%d %H:%M:%S")
+        time.strptime(b.decode(), "%Y-%m-%d %H:%M:%S")
         return True
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         return False
 
 
+def walk(T):
+    files, dirs, odd = set(), set(), []
+    for p in T.rglob("*"):
+        rel = p.relative_to(T)
+        if p.is_symlink():
+            odd.append(f"{rel} (symlink)")
+        elif p.is_dir():
+            dirs.add(rel)
+        elif p.is_file():
+            files.add(rel)
+        else:
+            odd.append(f"{rel} (special file)")
+    return files, dirs, odd
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 def compare_step(rel, A, B):
-    """(ok, allowed differences, problems) for one step marker present on both sides."""
-    ma, mb = json.loads((A / rel).read_text()), json.loads((B / rel).read_text())
-    probs, allowed = [], []
-    other = sorted(set(ma) ^ set(mb)) + [k for k in set(ma) & set(mb) if k not in DROP | {"sha256"} and ma[k] != mb[k]]
-    if other:
-        probs.append(f"marker fields differ: {sorted(set(other))}")
+    """(equal-not-identical entries, problems) for one step marker present on both sides."""
+    ma, mb = load_json(A / rel), load_json(B / rel)
+    probs, listed = [], []
+    kept, dropped = jdiff({k: v for k, v in ma.items() if k != "sha256"}, {k: v for k, v in mb.items() if k != "sha256"})
+    if kept:
+        probs.append(f"marker fields differ: {kept}")
     ha, hb = ma.get("sha256", {}), mb.get("sha256", {})
     if set(ha) != set(hb):
         probs.append(f"recorded-file sets differ: only A {sorted(set(ha) - set(hb))}, only B {sorted(set(hb) - set(ha))}")
     for f in sorted(set(ha) | set(hb)):
         for side, T, h in (("A", A, ha), ("B", B, hb)):
-            if f in h and (not (T / f).is_file() or sha(T / f) != h[f]):
+            if f in h and (not (T / f).is_file() or (T / f).is_symlink() or sha(T / f) != h[f]):
                 probs.append(f"{f}: tree {side}'s marker hash does not match its own file (missing or changed)")
     for f in sorted(set(ha) & set(hb)):
         if ha[f] == hb[f]:
@@ -130,48 +178,84 @@ def compare_step(rel, A, B):
         if not ((A / f).is_file() and (B / f).is_file()):
             probs.append(f"{f}: hashes differ and the file is missing on a side")
             continue
-        eq, dropped, why = compare_file(A / f, B / f)
+        eq, dr, why = compare_file(A / f, B / f)
         if eq:
-            allowed.append(dict(marker=str(rel), file=f, dropped_keys=dropped))
+            listed.append(dict(file=str(rel), kind="step marker: recorded hash differs, file equal under the rules",
+                               recorded_file=f, dropped_keys=dr))
         else:
             probs.append(f"{f}: hashes differ and the file is not equal under the rules ({why})")
-    return not probs, allowed, probs
+    if dropped and not probs:
+        listed.append(dict(file=str(rel), kind="step marker: at/adopted differ", dropped_keys=dropped))
+    return listed, probs
 
 
-def compare(A, B):
-    fa = {p.relative_to(A) for p in A.rglob("*") if p.is_file()}
-    fb = {p.relative_to(B) for p in B.rglob("*") if p.is_file()}
-    tmp_a = sorted(str(p) for p in fa if ".tmp" in p.name)
-    tmp_b = sorted(str(p) for p in fb if ".tmp" in p.name)
-    fa = {p for p in fa if ".tmp" not in p.name and not is_started(p)}
-    fb = {p for p in fb if ".tmp" not in p.name and not is_started(p)}
-    differ, allowed_marker, allowed_file = {}, [], []
+def interruption(stage, log_text):
+    st = bool(re.search(rf"RESUME stage {re.escape(stage)}\b", log_text))
+    skips = len(re.findall(r"RESUME skip ", log_text))
+    return dict(resume_stage_line=st, resume_skip_lines=skips, evidenced=st and skips >= 1)
+
+
+def compare(A, B, stage, log_text):
+    assert A.is_dir() and B.is_dir() and A.resolve() != B.resolve(), "two distinct tree directories are required"
+    fa, da, odd_a = walk(A)
+    fb, db, odd_b = walk(B)
+    tmp_a, tmp_b = sorted(str(p) for p in fa if is_tmp(p)), sorted(str(p) for p in fb if is_tmp(p))
+    fa = {p for p in fa if not is_tmp(p) and not is_started(p)}
+    fb = {p for p in fb if not is_tmp(p) and not is_started(p)}
+    differ, listed = {}, []
     for p in sorted(fa & fb):
         if is_done(p):
-            bad = [s for s, T in (("A", A), ("B", B)) if not timestamp_ok(T / p)]
-            if bad:
-                differ[str(p)] = [f"done marker on side(s) {bad} is not a single timestamp"]
+            ba, bb = (A / p).read_bytes(), (B / p).read_bytes()
+            if ba == bb:
+                continue
+            if timestamp_ok(ba) and timestamp_ok(bb):
+                listed.append(dict(file=str(p), kind="stage done marker: timestamps differ", dropped_keys=[]))
+            else:
+                differ[str(p)] = [f"done marker neither byte-identical nor a timestamp on each side: {ba[:40]!r} vs "
+                                  f"{bb[:40]!r}"]
             continue
         if is_step(p):
-            ok, allowed, probs = compare_step(p, A, B)
-            allowed_marker += allowed
-            if not ok:
+            ls, probs = compare_step(p, A, B)
+            listed += ls
+            if probs:
                 differ[str(p)] = probs
             continue
         eq, dropped, why = compare_file(A / p, B / p)
         if not eq:
             differ[str(p)] = [why]
-        elif dropped:
-            allowed_file.append(dict(file=str(p), dropped_keys=dropped))
-    only_a, only_b = sorted(map(str, fa - fb)), sorted(map(str, fb - fa))
-    return dict(files_compared=len(fa & fb), only_in_interrupted=only_a, only_in_uninterrupted=only_b,
-                differ=differ, allowed_marker_hash_differences=allowed_marker,
-                equal_after_dropping_keys=allowed_file, tmp_leftovers_interrupted=tmp_a,
-                tmp_leftovers_uninterrupted=tmp_b, passed=not (only_a or only_b or differ))
+        elif (A / p).read_bytes() != (B / p).read_bytes():
+            listed.append(dict(file=str(p), kind="bytes differ, equal under the rules" + (
+                "" if dropped else " (formatting / key order only)"), dropped_keys=dropped))
+    ev = interruption(stage, log_text)
+    res = dict(stage=stage, files_compared=len(fa & fb), only_in_interrupted=sorted(map(str, fa - fb)),
+               only_in_uninterrupted=sorted(map(str, fb - fa)), dirs_only_in_interrupted=sorted(map(str, da - db)),
+               dirs_only_in_uninterrupted=sorted(map(str, db - da)), symlinks_or_special=odd_a + odd_b,
+               differ=differ, equal_not_identical=listed, tmp_leftovers_interrupted=tmp_a,
+               tmp_leftovers_uninterrupted=tmp_b, interruption=ev)
+    res["passed"] = not (res["only_in_interrupted"] or res["only_in_uninterrupted"] or res["dirs_only_in_interrupted"]
+                         or res["dirs_only_in_uninterrupted"] or odd_a or odd_b or differ) and ev["evidenced"]
+    if not ev["evidenced"]:
+        res["vacuous"] = "no evidence the interrupted run was interrupted and resumed (see interruption)"
+    return res
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stage", required=True, choices=STAGES)
+    ap.add_argument("--resume-log", required=True, type=Path)
+    ap.add_argument("A", type=Path)
+    ap.add_argument("B", type=Path)
+    a = ap.parse_args(argv)
+    try:
+        res = compare(a.A, a.B, a.stage, a.resume_log.read_text())
+    except Exception as e:  # noqa: BLE001  (anything that stops the evaluation is an ERROR, never a PASS or a FAIL)
+        print(json.dumps(dict(error=f"{type(e).__name__}: {e}", traceback=traceback.format_exc()[-2000:]), indent=1))
+        print("RESUME COMPARE ERROR")
+        return 2
+    print(json.dumps(res, indent=1))
+    print("RESUME COMPARE", "PASS" if res["passed"] else "FAIL")
+    return 0 if res["passed"] else 1
 
 
 if __name__ == "__main__":
-    res = compare(Path(sys.argv[1]), Path(sys.argv[2]))
-    print(json.dumps(res, indent=1))
-    print("RESUME COMPARE", "PASS" if res["passed"] else "FAIL")
-    sys.exit(0 if res["passed"] else 1)
+    sys.exit(main(sys.argv[1:]))

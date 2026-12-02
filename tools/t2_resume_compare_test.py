@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
-"""Self-test of tools/t2_resume_compare.py (the Bridge, 2026-12-02: the comparator is a control, so each case must be
-able to fail). Synthetic trees shaped like a fresh-set stub after s2bg; each case checks the verdict AND that it is
-reached for the intended reason (the named path appears where it should).
-  (0) identical trees -> PASS                    (1) a 1-ulp change in one box npz -> FAIL
-  (2) a c11true json differing in a kept key, its marker hash updated to match -> FAIL
-  (3) the s2bg done marker on one side only -> FAIL
-  (4) the attempt-14 pattern (done-marker time, c11true seconds/peak/env, the 3 marker hashes that follow) -> PASS,
-      with the 3 allowed marker differences and their dropped keys listed
-  (5) a step-marker hash difference for a recorded file missing on the other side -> FAIL
-  (6) a json differing only in `model` (not a dropped key) -> FAIL
-  (7) a marker whose recorded hash does not match its own tree's file -> FAIL
-  (8) a done marker that is not a timestamp -> FAIL
-    python3 tools/t2_resume_compare_test.py"""
+"""Self-test of tools/t2_resume_compare.py on a REAL stub tree (the Bridge, 2026-12-02: every comparator self-test
+tree is built from a real stub tree, never by hand; that is the mechanism for the class of miss m4 belonged to). Each
+case clones the given tree twice (APFS clonefile, `cp -c -R`: no data copied), mutates real files of the kind the
+case names, and checks the outcome AND that it is reached for the intended reason.
+  (0)  two clones, interruption evidenced -> PASS (the real layout: stub "stub" init/fetch markers, every file kind)
+  (0v) the same with a resume log lacking RESUME lines -> FAIL (vacuous)
+  (1)  a 1-ulp change in a real box npz array -> FAIL          (2)  a kept-key change in c11true_plant.json with its
+       step marker re-hashed to match -> FAIL (file and marker)
+  (3)  the s2bg done marker on one side only -> FAIL           (4)  the attempt-14 pattern (s2bg done-marker time,
+       c11true seconds / peak / env, the 3 marker hashes that follow) -> PASS, listing them with their dropped keys
+  (5)  a step-marker hash difference whose recorded file is missing on the other side -> FAIL
+  (6)  a `model` change -> FAIL       (7)  a stale marker -> FAIL       (8)  init's "stub" marker changed -> FAIL
+  (9)  a json int -> float -> FAIL    (10) 0.0 -> -0.0 in a box array -> FAIL   (11) a different NaN payload -> FAIL
+  (12) a kept key in a box npz `meta` -> FAIL; a dropped key there -> PASS, listed
+  (13) a symlink -> FAIL   (14) an empty directory on one side -> FAIL   (15) a step marker on one side -> FAIL
+  (16) a marker label changed -> FAIL   (17) a marker recording an extra file -> FAIL
+  (18) a json re-serialised (indent only) -> PASS, listed as formatting   (19) a file that does not parse -> ERROR
+  (20) an object array in an npz -> ERROR   (21) a .tmp leftover -> PASS, listed as a leftover
+    python3 tools/t2_resume_compare_test.py --tree <real stub tree after s2bg> --work <dir on the same APFS volume>"""
+import argparse
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -24,110 +33,229 @@ import numpy as np
 spec = importlib.util.spec_from_file_location("trc", Path(__file__).with_name("t2_resume_compare.py"))
 trc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trc)
+ap = argparse.ArgumentParser()
+ap.add_argument("--tree", required=True, type=Path)
+ap.add_argument("--work", required=True, type=Path)
+args = ap.parse_args()
+T = args.tree.resolve()
+STEPS = Path("state/t2_fresh/steps/s2bg")
+C11 = {m: Path(f"results/coh2t/t2/c11true_{m}.json") for m in ("sizing", "plant", "valid")}
+MK = {m: STEPS / f"coh2t_c11true.py__{m}.json" for m in C11}
+DONE, INIT = Path("state/t2_fresh/s2bg"), Path("state/t2_fresh/init")
+GOOD_LOG = "T2FRESH RESUME stage s2bg (first started x)\nT2FRESH RESUME skip coh2t_drive.py plan_bg (marked done x)\n"
+need = [*C11.values(), *MK.values(), DONE, INIT]
+missing = [str(p) for p in need if not (T / p).is_file()]
+boxes = sorted((T / "results/coh2t/L128").glob("box_*_bg.npz"))
+assert not missing and boxes, f"not a real stub tree after s2bg: missing {missing}, {len(boxes)} bg boxes"
+BOX = boxes[0].relative_to(T)
+FARR = next(k for k in np.load(T / BOX).files if k != "meta" and np.load(T / BOX)[k].dtype.kind == "f"
+            and np.load(T / BOX)[k].size > 1)
 results = []
-MODES = ("sizing", "plant", "valid")
-BOX = "results/coh2t/L128/box_0001_bg.npz"
-MK = "state/t2_fresh/steps/s2bg/coh2t_c11true.py__{}.json"
 
 
-def c11(mode):
-    return f"results/coh2t/t2/c11true_{mode}.json"
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def write_marker(T, mode, files, at="2026-12-02 06:00:00"):
-    rec = dict(label=f"coh2t_c11true.py {mode}", at=at, adopted=False,
-               sha256={f: hashlib.sha256((T / f).read_bytes()).hexdigest() for f in files})
-    (T / MK.format(mode)).write_text(json.dumps(rec, indent=1))
+def rehash(R, mk):
+    m = json.loads((R / mk).read_text())
+    m["sha256"] = {f: sha(R / f) for f in m["sha256"]}
+    (R / mk).write_text(json.dumps(m, indent=1))
 
 
-def tree(T, stamp="2026-12-02 06:30:00", seconds=12.5, peak=1700.0, env="mac a", ulp=False, model="Claude Opus 5.5"):
-    for d in ("results/coh2t/L128", "results/coh2t/t2", "state/t2_fresh/steps/s2bg"):
-        (T / d).mkdir(parents=True, exist_ok=True)
-    x = np.linspace(0.1, 1.0, 64)
-    if ulp:
-        x[17] = np.nextafter(x[17], 2.0)
-    np.savez(T / BOX, stat=x, meta=np.array(json.dumps(dict(seconds=seconds, env=env, box=1, L=128))))
-    for m in MODES:
-        (T / c11(m)).write_text(json.dumps(dict(mode=m, n=3, rows=[[1, 0.5], [2, 0.25]], seconds=seconds,
-                                                peak_footprint_mb=peak, model=model, env=env), indent=1))
-        write_marker(T, m, [c11(m)], at=stamp)
-    (T / "state/t2_fresh/steps/s2bg/coh2t_drive.py__vseries.json").write_text(
-        json.dumps(dict(label="coh2t_drive.py vseries", at=stamp, adopted=False, sha256={}), indent=1))
-    (T / "state/t2_fresh/s2bg").write_text(stamp)
-    (T / "state/t2_fresh/s2bg.started").write_text(f"1764636000.0 {stamp}")
+def edit_json(R, rel, fn):
+    d = json.loads((R / rel).read_text())
+    fn(d)
+    (R / rel).write_text(json.dumps(d, indent=1))
 
 
-def case(name, mutate_b, expect_pass, reason_path=None, where="differ", base_b=None):
-    with tempfile.TemporaryDirectory() as td:
-        A, B = Path(td) / "A", Path(td) / "B"
-        tree(A)
-        tree(B, **(base_b or {}))
-        mutate_b(A, B)
-        r = trc.compare(A, B)
-        ok = r["passed"] == expect_pass
-        if ok and reason_path is not None:
-            ok = reason_path in (r[where] if where != "differ" else r["differ"])
-        detail = f"passed={r['passed']}; differ={r['differ']}; only_A={r['only_in_interrupted']}; " \
-                 f"only_B={r['only_in_uninterrupted']}; allowed={len(r['allowed_marker_hash_differences'])}"
+def edit_box(R, fn):
+    z = dict(np.load(R / BOX))
+    fn(z)
+    np.savez(R / BOX, **z)
+
+
+def first_number(d, path=()):
+    """Path to the first int/float leaf not under a dropped key (a kept value)."""
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if k in trc.DROP:
+                continue
+            r = first_number(v, path + (k,))
+            if r:
+                return r
+    elif isinstance(d, list):
+        for i, v in enumerate(d):
+            r = first_number(v, path + (i,))
+            if r:
+                return r
+    elif isinstance(d, (int, float)) and not isinstance(d, bool):
+        return path
+    return None
+
+
+def first_int(d, path=()):
+    if isinstance(d, dict):
+        for k, v in d.items():
+            r = None if k in trc.DROP else first_int(v, path + (k,))
+            if r:
+                return r
+    elif isinstance(d, list):
+        for i, v in enumerate(d):
+            r = first_int(v, path + (i,))
+            if r:
+                return r
+    elif isinstance(d, int) and not isinstance(d, bool):
+        return path
+    return None
+
+
+def at(d, path, fn):
+    for k in path[:-1]:
+        d = d[k]
+    d[path[-1]] = fn(d[path[-1]])
+
+
+def case(name, mutate, want, reason=None, log=GOOD_LOG):
+    """want: PASS / FAIL / ERROR; reason: a callable on the result that must hold too."""
+    w = Path(tempfile.mkdtemp(dir=args.work))
+    try:
+        A, B = w / "A", w / "B"
+        for d in (A, B):
+            subprocess.run(["cp", "-c", "-R", str(T), str(d)], check=True)
+        mutate(A, B)
+        try:
+            r = trc.compare(A, B, "s2bg", log)
+            got = "PASS" if r["passed"] else "FAIL"
+        except trc.CompareError as e:
+            r, got = dict(error=str(e)), "ERROR"
+        ok = got == want and (reason is None or reason(r))
         results.append(ok)
-        print(f"{'ok  ' if ok else 'FAIL'} {name}: {detail}")
+        brief = r.get("error") or dict(differ=list(r["differ"].items())[:3], only_A=r["only_in_interrupted"][:3],
+                                       only_B=r["only_in_uninterrupted"][:3], dirs=r["dirs_only_in_uninterrupted"][:2],
+                                       odd=r["symlinks_or_special"][:2], listed=len(r["equal_not_identical"]),
+                                       vacuous=r.get("vacuous", ""))
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {got} {str(brief)[:300]}", flush=True)
         return r
+    finally:
+        shutil.rmtree(w)
 
 
-nothing = lambda A, B: None
-case("(0) identical trees -> PASS", nothing, True)
-case("(1) 1-ulp change in one box npz -> FAIL", nothing, False, BOX, base_b=dict(ulp=True))
+none = lambda A, B: None
+fb = lambda p: lambda r: str(p) in r["differ"]
+r0 = case("(0) two clones of the real tree, interruption evidenced -> PASS", none, "PASS",
+          lambda r: r["files_compared"] > 0 and not r["equal_not_identical"])
+case("(0v) the same, resume log without RESUME lines -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and not r["differ"], log="T2FRESH START coh2t_drive.py plan_bg\n")
+case("(1) 1-ulp change in a real box array -> FAIL", lambda A, B: edit_box(
+    B, lambda z: z.__setitem__(FARR, np.where(np.arange(z[FARR].size).reshape(z[FARR].shape) == 0,
+                                              np.nextafter(z[FARR], np.inf), z[FARR]))), "FAIL", fb(BOX))
+kp = first_number(json.loads((T / C11["plant"]).read_text()))
+case(f"(2) kept-key change in c11true_plant.json {kp}, marker re-hashed -> FAIL",
+     lambda A, B: (edit_json(B, C11["plant"], lambda d: at(d, kp, lambda v: v + 1)), rehash(B, MK["plant"])), "FAIL",
+     lambda r: str(C11["plant"]) in r["differ"] and str(MK["plant"]) in r["differ"])
+case("(3) s2bg done marker on one side only -> FAIL", lambda A, B: (B / DONE).unlink(), "FAIL",
+     lambda r: str(DONE) in r["only_in_interrupted"])
 
 
-def kept_key(A, B):
-    p = B / c11("plant")
-    j = json.loads(p.read_text())
-    j["rows"][1][1] = 0.26
-    p.write_text(json.dumps(j, indent=1))
-    write_marker(B, "plant", [c11("plant")])
+def a14(A, B):
+    (B / DONE).write_text("2031-01-01 00:00:00")
+    for m in C11:
+        edit_json(B, C11[m], lambda d: d.update(seconds=d.get("seconds", 0) + 9.5, peak_footprint_mb=1.0, env="other"))
+        rehash(B, MK[m])
 
 
-r2 = case("(2) c11true json differs in a kept key, marker hash updated -> FAIL", kept_key, False, c11("plant"))
-results.append(MK.format("plant") in r2["differ"])
-print(f"{'ok  ' if results[-1] else 'FAIL'} (2b) its marker is also flagged: {r2['differ'].get(MK.format('plant'))}")
-case("(3) s2bg done marker on one side only -> FAIL", lambda A, B: (B / "state/t2_fresh/s2bg").unlink(), False,
-     "state/t2_fresh/s2bg", where="only_in_interrupted")
-r4 = case("(4) attempt-14 pattern -> PASS", nothing, True,
-          base_b=dict(stamp="2026-12-02 06:49:50", seconds=17.25, peak=3036.0, env="mac b"))
-al = r4["allowed_marker_hash_differences"]
-ok4 = sorted(a["marker"] for a in al) == sorted(MK.format(m) for m in MODES) and \
-    all(set(a["dropped_keys"]) == {"seconds", "peak_footprint_mb", "env"} for a in al) and \
-    {e["file"] for e in r4["equal_after_dropping_keys"]} >= {BOX} | {c11(m) for m in MODES}
-results.append(ok4)
-print(f"{'ok  ' if ok4 else 'FAIL'} (4b) the 3 allowed marker differences and their dropped keys are printed: "
-      f"{[(Path(a['marker']).name, a['dropped_keys']) for a in al]}")
+r4 = case("(4) attempt-14 pattern -> PASS, the 3 markers listed with dropped keys", a14, "PASS",
+          lambda r: sorted(e["file"] for e in r["equal_not_identical"] if e["kind"].startswith("step marker: recorded"))
+          == sorted(map(str, MK.values())) and all(set(e["dropped_keys"]) >= {"seconds", "env"} for e in
+                                                   r["equal_not_identical"] if e["file"] in map(str, MK.values())))
 
 
-def missing_other_side(A, B):
-    p = B / c11("valid")
-    j = json.loads(p.read_text())
-    j["seconds"] = 99.0
-    p.write_text(json.dumps(j, indent=1))
-    write_marker(B, "valid", [c11("valid")])
-    (A / c11("valid")).unlink()
+def missing_side(A, B):
+    edit_json(B, C11["valid"], lambda d: d.update(seconds=1.0))
+    rehash(B, MK["valid"])
+    (A / C11["valid"]).unlink()
 
 
-r5 = case("(5) marker hash difference, recorded file missing on the other side -> FAIL", missing_other_side, False,
-          MK.format("valid"))
-results.append(c11("valid") in r5["only_in_uninterrupted"])
-print(f"{'ok  ' if results[-1] else 'FAIL'} (5b) the file itself is listed one-sided: {r5['only_in_uninterrupted']}")
-case("(6) json differs only in `model` -> FAIL", nothing, False, c11("sizing"), base_b=dict(model="other"))
+case("(5) marker hash difference, recorded file missing on the other side -> FAIL", missing_side, "FAIL",
+     lambda r: str(MK["valid"]) in r["differ"] and str(C11["valid"]) in r["only_in_uninterrupted"])
+case("(6) `model` changed in c11true_sizing.json -> FAIL",
+     lambda A, B: (edit_json(B, C11["sizing"], lambda d: d.update(model="other")), rehash(B, MK["sizing"])), "FAIL",
+     fb(C11["sizing"]))
+case("(7) stale marker (file changed, marker not) -> FAIL",
+     lambda A, B: edit_json(B, C11["sizing"], lambda d: d.update(seconds=-1.0)), "FAIL", fb(MK["sizing"]))
+case("(8) init's 'stub' done marker changed -> FAIL", lambda A, B: (B / INIT).write_text("stubX"), "FAIL", fb(INIT))
+ip = first_int(json.loads((T / C11["sizing"]).read_text()))
+case(f"(9) a json int -> float {ip} -> FAIL",
+     lambda A, B: (edit_json(B, C11["sizing"], lambda d: at(d, ip, float)), rehash(B, MK["sizing"])), "FAIL",
+     fb(C11["sizing"]))
 
 
-def stale_marker(A, B):
-    p = B / c11("sizing")
-    j = json.loads(p.read_text())
-    j["seconds"] = 1.0
-    p.write_text(json.dumps(j, indent=1))   # the marker still records the old hash
+def zero(sign):
+    return lambda z: z.__setitem__(FARR, np.where(np.arange(z[FARR].size).reshape(z[FARR].shape) == 0,
+                                                  np.array(sign * 0.0, z[FARR].dtype), z[FARR]))
 
 
-case("(7) marker hash does not match its own tree's file -> FAIL", stale_marker, False, MK.format("sizing"))
-case("(8) done marker not a timestamp -> FAIL", lambda A, B: (B / "state/t2_fresh/s2bg").write_text("done"), False,
-     "state/t2_fresh/s2bg")
+case("(10) 0.0 in A, -0.0 in B, same box element -> FAIL",
+     lambda A, B: (edit_box(A, zero(1)), edit_box(B, zero(-1))), "FAIL", fb(BOX))
+
+
+def nan_payload(bits):
+    def f(z):
+        a = z[FARR].copy()
+        a.reshape(-1)[0] = np.frombuffer(np.array(bits, np.uint64 if a.itemsize == 8 else np.uint32).tobytes(),
+                                         a.dtype)[0]
+        z[FARR] = a
+    return f
+
+
+q1, q2 = ((0x7FF8000000000000, 0x7FF8000000000001) if np.load(T / BOX)[FARR].itemsize == 8
+          else (0x7FC00000, 0x7FC00001))
+case("(11) different NaN payloads, same element -> FAIL",
+     lambda A, B: (edit_box(A, nan_payload(q1)), edit_box(B, nan_payload(q2))), "FAIL", fb(BOX))
+
+
+def meta_edit(key):
+    def f(z):
+        m = json.loads(str(z["meta"]))
+        m[key] = (m.get(key, 0) if isinstance(m.get(key, 0), (int, float)) else 0) + 1
+        z["meta"] = np.array(json.dumps(m))
+    return f
+
+
+case("(12a) a kept key added/changed in a box npz meta -> FAIL", lambda A, B: edit_box(B, meta_edit("t2_test_kept")),
+     "FAIL", fb(BOX))
+case("(12b) a dropped key (seconds) in a box npz meta -> PASS, listed", lambda A, B: edit_box(B, meta_edit("seconds")),
+     "PASS", lambda r: any(e["file"] == str(BOX) and "meta.seconds" in e["dropped_keys"]
+                           for e in r["equal_not_identical"]))
+case("(13) a symlink in B -> FAIL", lambda A, B: (B / "results/t2_link").symlink_to(B / C11["plant"]), "FAIL",
+     lambda r: any("t2_link" in s for s in r["symlinks_or_special"]))
+case("(14) an empty directory in B only -> FAIL", lambda A, B: (B / "results/t2_empty_dir").mkdir(), "FAIL",
+     lambda r: "results/t2_empty_dir" in r["dirs_only_in_uninterrupted"])
+case("(15) a step marker on one side only -> FAIL", lambda A, B: (B / MK["valid"]).unlink(), "FAIL",
+     lambda r: str(MK["valid"]) in r["only_in_interrupted"])
+case("(16) a marker label changed -> FAIL", lambda A, B: edit_json(B, MK["plant"], lambda d: d.update(label="x")),
+     "FAIL", fb(MK["plant"]))
+
+
+def extra(A, B):
+    edit_json(B, MK["plant"], lambda d: d["sha256"].update({str(C11["sizing"]): sha(B / C11["sizing"])}))
+
+
+case("(17) a marker recording an extra file -> FAIL", extra, "FAIL", fb(MK["plant"]))
+case("(18) a json re-serialised with another indent -> PASS, listed as formatting",
+     lambda A, B: ((B / C11["valid"]).write_text(json.dumps(json.loads((B / C11["valid"]).read_text()), indent=3)),
+                   rehash(B, MK["valid"])), "PASS",
+     lambda r: any(e["file"] == str(C11["valid"]) and "formatting" in e["kind"] for e in r["equal_not_identical"]))
+case("(19) a json that does not parse -> ERROR",
+     lambda A, B: ((B / C11["valid"]).write_text("{not json"), rehash(B, MK["valid"])), "ERROR",
+     lambda r: "does not parse" in r["error"])
+case("(20) an object array in a box npz -> ERROR",
+     lambda A, B: np.savez(B / BOX, **{**dict(np.load(A / BOX)), "obj": np.array([{"a": 1}], dtype=object)}),
+     "ERROR", lambda r: "pickle" in r["error"])
+case("(21) a .tmp leftover in A -> PASS, listed as a leftover",
+     lambda A, B: (A / "results/coh2t/t2/c11true_valid.json.tmp").write_text("{"), "PASS",
+     lambda r: r["tmp_leftovers_interrupted"] == ["results/coh2t/t2/c11true_valid.json.tmp"])
+print(f"tree {T}: {r0['files_compared']} files; box {BOX.name} array {FARR}")
 print(f"{sum(results)} passed, {len(results) - sum(results)} failed (of {len(results)})")
 sys.exit(0 if all(results) else 1)
