@@ -115,6 +115,12 @@ with tempfile.TemporaryDirectory() as td:
     at(root / "results/coh2t/t2/k1mt/box_0001_k1mc_r30.npz", b"x", -10)
     at(root / "state/coh2t/k1/pyc_H1_9_r30.tmp.npy", b"x", -10)
     at(root / "state/whatever.bin", b"x", -10)
+    evil = ["state/t2_fresh/steps/fg/evil/raw.npy", "results/coh2t/t2/full/newthing.json", "results/coh2t/t2/anything/deep.json",
+            "state/coh2t/k1mt/sub/x.json", "results/coh2t/t2/k1mt/box_1/x.npz", "results/coh2t/t2/newthing.json",
+            "results/coh2t/L128/box_0001_bg.tmp.evil", "state/t2_fresh/steps/fg/evil.json",
+            "results/coh2t/L128_c12/box_0001_full_x/y_f32.npz", "results/coh2t/L128/box_0001_newkind.npz", "injectionsXcsv"]
+    for e in evil:                                                       # the Bridge's five probes, and six more
+        at(root / e, b"x", -10)
     at(root / "state/coh2t/full/done_H1_fg_1.json", b"{}", -10)
     at(root / "state/coh2t/full/ww_H1_fg_1.npy", b"x", -11)
     at(root / "results/coh2t/L128_c12/C12_STOP", b"{}", -10)
@@ -134,7 +140,10 @@ with tempfile.TemporaryDirectory() as td:
     ok("the same file outside the window is not", "state/coh2t/k1/pyc_H1_3_r30.npy" not in L)
     ok("a file later than the last log line is listed", "state/coh2t/chunk/twin_H1_7.npy" in L)
     ok("a flushed box output is not listed", "results/coh2t/t2/k1mt/box_0001_k1mc_r30.npz" not in L)
-    ok("a *.tmp* leftover is not listed", not any(".tmp" in x for x in L))
+    ok("a temp leftover is not listed", "state/coh2t/k1/pyc_H1_9_r30.tmp.npy" not in L)
+    unk = {e["path"] for e in json.loads(lists[0].read_text())["listed"] if e["writer"].startswith("UNKNOWN")} if lists else set()
+    for e in evil:
+        ok(f"deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): {e}", e in unk)
     ok("a file no rule names is listed (UNKNOWN)", "state/whatever.bin" in L)
     ok("full-path ww AND the flushed done marker that vouches for it are listed",
        {"state/coh2t/full/done_H1_fg_1.json", "state/coh2t/full/ww_H1_fg_1.npy"} <= L)
