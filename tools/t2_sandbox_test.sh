@@ -5,7 +5,8 @@
 # and writes into the fresh tree must work. Every must-fail case has an unsandboxed control that must SUCCEED, so a pass
 # shows the profile doing the refusing. sandbox-exec is deprecated by Apple but functional on this macOS.
 PB=$(cd "$(dirname "$0")/../primordial_blackhole_search" && pwd); BM=$PB/benchmark; PY=$PB/.venv/bin/python
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+[ -e "$BM/fresh_stub" ] && { echo "refusing: $BM/fresh_stub exists (another stub run?)"; exit 1; }
+T=$(mktemp -d); trap 'rm -rf "$T"; rmdir "$BM/fresh_stub/state" "$BM/fresh_stub" 2>/dev/null' EXIT   # EMPTY dirs only
 export T2_SET=fresh_stub T2_TEST=1
 /usr/bin/python3 -I "$BM/dataset.py" profile > "$T/p.sb" || { echo "FAIL: no profile"; exit 1; }
 DATAF=$(ls "$BM"/data/H1_*.npy | head -1); MAN=$BM/manifest.json; E1=$BM/results/coh2c/E1_phase_model.json
