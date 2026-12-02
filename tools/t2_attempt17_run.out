@@ -1,0 +1,87 @@
+=== attempt 17 === 2026-12-02 11:12:38 fleet_cores 7.94 cap 10 HEAD 11206dd53834
+2026-12-02 11:12:39 START stub attempt 17 at 11206dd53834; free before 39.02 GB
+2026-12-02 11:12:55 TEST t2_a6_test.py rc=0 88 passed, 0 failed (of 88)
+2026-12-02 11:12:56 TEST t2_band_test.py rc=0 13 of 13 cases passed; plant caught
+2026-12-02 11:13:01 TEST t2_gates_combo_test.py rc=0 16 passed, 0 failed (of 16)
+2026-12-02 11:13:01 TEST t2_verdict_refusal_test.py rc=0 3 passed, 0 failed (of 3)
+2026-12-02 11:13:10 TEST t2_ablation_test.py rc=0 4 passed, 0 failed (of 4)
+2026-12-02 11:13:12 TEST t2_codemoved_sandbox_test.py rc=0 7 passed, 0 failed (of 7)
+2026-12-02 11:13:12 BOUNDARY before clean: free 39.02 GB, need 0.01 GB
+started t2stubC_clean pid 81355 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:13:24 DONE clean: free 39.02 GB
+started t2stubC_fetchdry1 pid 81425 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:13:36 F1 PASS: PAUSE at fresh_stub/state/PAUSE stopped fetch cleanly, no data
+started t2stubC_fetchdry2 pid 81534 (footprint inform above 4194304 KB; pause-and-alert guard)
+F2 units ['H1_1249001472', 'L1_1249001472'] files hash to manifest: True
+2026-12-02 11:32:54 F2 PASS: fresh-mode fetch under the sandbox fetched 2 units, sha256-checked
+started t2stubC_fetchstage1 pid 88869 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:33:07 F3a PASS: fetch STAGE PAUSEd (L1_1249001472 dropped): preamble ok, fetch.py stopped on PAUSE, stage failed its check, NO fetch done marker
+started t2stubC_fetchstage2 pid 88992 (footprint inform above 4194304 KB; pause-and-alert guard)
+F3 units ['H1_1249001472', 'L1_1249001472'] files hash to manifest: True
+2026-12-02 11:44:40 F3b PASS: fetch STAGE re-launched: RESUME stage fetch, L1_1249001472 re-fetched under the sandbox, step + stage done markers written
+2026-12-02 11:44:40 BOUNDARY before clean: free 38.83 GB, need 0.01 GB
+started t2stubC_clean pid 92858 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:44:52 DONE clean: free 38.96 GB
+2026-12-02 11:44:52 BOUNDARY before make: free 38.96 GB, need 3.5 GB
+started t2stubC_make pid 92930 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:50:45 DONE make: free 35.72 GB
+2026-12-02 11:50:46 BOUNDARY before inject: free 35.72 GB, need 0.1 GB
+started t2stubC_inject pid 94790 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:50:58 DONE inject: free 35.72 GB
+2026-12-02 11:50:58 BOUNDARY before y1bg: free 35.72 GB, need 0.3 GB
+started t2stubC_y1bg pid 94932 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 11:58:51 DONE y1bg: free 35.58 GB
+2026-12-02 11:58:51 BOUNDARY before stage1bg: free 35.58 GB, need 0.4 GB
+started t2stubC_stage1bg pid 97788 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 12:07:15 DONE stage1bg: free 35.58 GB
+2026-12-02 12:07:15 SNAPSHOT before s2bg: free 35.58 GB
+2026-12-02 12:07:19 BOUNDARY before s2bg (A, to be interrupted): free 32.24 GB
+started t2stubC_s2bgA17 pid 3096 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 12:18:47 INTERRUPT s2bg A: n1 pre-flight marked, first box complete ([12:18:46] box 0 | mps cur/drv 344/1184 ...); bg files 1, twin files 1; stop.sh t2stubC_s2bgA17 (pid 3096, its process group)
+TERM pgid 3096 (.venv/bin/python -u benchmark/t2_fresh.py s2bg)
+2026-12-02 12:18:54 A log at the interrupt: bg,twin box loop at (1/4)
+2026-12-02 12:18:54 s2bg A stopped inside the box loop: [2026-12-02 12:18:22] T2FRESH BOXLOOP bg,twin: 4 boxes left at launch; 2 box file(s) on disk; resuming with the same command
+2026-12-02 12:18:54 BOUNDARY before s2bgA17: free 28.53 GB, need 4.0 GB
+started t2stubC_s2bgA17 pid 12408 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 12:22:06 DONE s2bgA17: free 28.56 GB
+[2026-12-02 12:18:22] T2FRESH BOXLOOP bg,twin: 4 boxes left at launch
+[2026-12-02 12:18:57] T2FRESH RESUME stage s2bg (first started 2026-12-02 12:07:22)
+[2026-12-02 12:18:57] T2FRESH RESUME skip coh2t_drive.py plan_bg (marked done 2026-12-02 12:07:37)
+[2026-12-02 12:18:57] T2FRESH RESUME skip coh2t_drive.py n1_preflight (marked done 2026-12-02 12:07:38)
+[2026-12-02 12:18:57] T2FRESH RESUME skip coh2t_drive.py prepseries (marked done 2026-12-02 12:13:44)
+[2026-12-02 12:18:57] T2FRESH RESUME skip coh2t_drive.py hashseries (marked done 2026-12-02 12:13:47)
+[2026-12-02 12:18:57] T2FRESH RESUME skip coh2t_drive.py vseries (marked done 2026-12-02 12:18:21)
+[2026-12-02 12:18:57] T2FRESH BOXLOOP bg,twin: 3 boxes left at launch
+[2026-12-02 12:19:27] T2FRESH BOXLOOP allen_off,allen_on,allen_fail: 4 boxes left at launch
+2026-12-02 12:22:06 BOUNDARY before s2bgB17: free 28.56 GB, need 4.0 GB
+started t2stubC_s2bgB17 pid 14394 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 12:35:40 DONE s2bgB17: free 24.83 GB
+2026-12-02 12:35:40 B log: 0 RESUME line(s); [2026-12-02 12:22:10] T2FRESH FIRST START stage s2bg (2026-12-02 12:22:10) [2026-12-02 12:32:29] T2FRESH BOXLOOP bg,twin: 4 boxes left at launch 
+2026-12-02 12:40:48 TEST t2_resume_compare_test.py on clones of real tree B rc=0 38 passed, 0 failed (of 38); free 24.83 -> 24.82 GB
+2026-12-02 12:45:53 REVERT CHECK (m-a, m-b reverted) rc=1: 5 failing case(s): (28) B (29) B (30) B (31) n (32) C 
+2026-12-02 12:45:54 M-D COST rc=0 {"n_boxes":20,"n_writes":60,"median_bytes":6273,"full_sync_s_median":0.009167520998744294,"full_sync_s_max":0.012445041968021542,"extra_s_median":0.007048208557534963,"extra_s_p90":0.008474001160357148,"extra_s_max":0.010432666924316436,"over_1s":0}
+2026-12-02 12:46:03 RESUME COMPARE rc=0 RESUME COMPARE PASS
+2026-12-02 12:46:03 BOUNDARY before k1: free 24.78 GB, need 4.0 GB
+started t2stubC_k1 pid 22997 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 12:52:26 DONE k1: free 28.02 GB
+2026-12-02 12:52:26 BOUNDARY before fg: free 28.02 GB, need 3.9 GB
+started t2stubC_fg pid 26278 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 16:18:19 DONE fg: free 26.94 GB
+2026-12-02 16:18:19 BOUNDARY before gates: free 26.94 GB, need 0.1 GB
+started t2stubC_gates pid 17452 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 16:18:51 DONE gates: free 26.97 GB
+2026-12-02 16:18:51 BOUNDARY before verdict: free 26.97 GB, need 0.1 GB
+started t2stubC_verdict pid 17809 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 16:23:54 DONE verdict: free 26.91 GB
+2026-12-02 16:23:54 STUB ATTEMPT 17 STAGES COMPLETE
+2026-12-02 16:23:54 verdict json copied
+missing shortcut_ablation keys: []
+non_finite_fields as recorded: [['thr_cascade', '-inf']]
+non-finite: [('thr_cascade', -inf)]
+missing keys: []
+extra keys: []
+READBACK PASS
+2026-12-02 16:23:54 READBACK rc=0
+started t2stubC_final_clean pid 19990 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 16:24:18 STUB TREE AND SNAPSHOT DELETED, TREE A DELETED: free before 26.91 GB, after 37.72 GB
+CHAIN10 END 2026-12-02 16:24:18

@@ -1,0 +1,317 @@
+{
+ "stage": "s2bg",
+ "files_compared": 512,
+ "only_in_interrupted": [],
+ "only_in_uninterrupted": [],
+ "dirs_only_in_interrupted": [],
+ "dirs_only_in_uninterrupted": [],
+ "symlinks_or_special": [],
+ "differ": {},
+ "equal_not_identical": [
+  {
+   "file": "results/coh2t/L128/box_0000_allen_fail.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0000_allen_off.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0000_allen_on.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0000_bg.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0000_twin.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0001_allen_fail.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0001_allen_off.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0001_allen_on.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0001_bg.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0001_twin.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0002_allen_fail.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0002_allen_off.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0002_allen_on.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0002_bg.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0002_twin.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0003_allen_fail.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0003_allen_off.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0003_allen_on.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0003_bg.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/L128/box_0003_twin.npz",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "meta.peak_footprint_mb",
+    "meta.seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/t2/c11true_plant.json",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "peak_footprint_mb",
+    "seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/t2/c11true_sizing.json",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "seconds"
+   ]
+  },
+  {
+   "file": "results/coh2t/t2/c11true_valid.json",
+   "kind": "bytes differ, equal under the rules",
+   "dropped_keys": [
+    "seconds"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/s2bg",
+   "kind": "stage done marker: timestamps differ",
+   "dropped_keys": []
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__plant.json",
+   "kind": "step marker: recorded hash differs, file equal under the rules",
+   "recorded_file": "results/coh2t/t2/c11true_plant.json",
+   "dropped_keys": [
+    "peak_footprint_mb",
+    "seconds"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__plant.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__sizing.json",
+   "kind": "step marker: recorded hash differs, file equal under the rules",
+   "recorded_file": "results/coh2t/t2/c11true_sizing.json",
+   "dropped_keys": [
+    "seconds"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__sizing.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__valid.json",
+   "kind": "step marker: recorded hash differs, file equal under the rules",
+   "recorded_file": "results/coh2t/t2/c11true_valid.json",
+   "dropped_keys": [
+    "seconds"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_c11true.py__valid.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_drive.py__hashseries.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_drive.py__n1_preflight.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_drive.py__plan_bg.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_drive.py__prepseries.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_drive.py__vseries.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  },
+  {
+   "file": "state/t2_fresh/steps/s2bg/coh2t_reduce.py__reduce__128.json",
+   "kind": "step marker: at/adopted differ",
+   "dropped_keys": [
+    "at"
+   ]
+  }
+ ],
+ "tmp_leftovers_interrupted": [],
+ "tmp_leftovers_uninterrupted": [],
+ "interruption": {
+  "resume_stage_line": true,
+  "first_started_in_log": "2026-12-02 12:07:22",
+  "a_started": "2026-12-02 12:07:22",
+  "tied_to_tree_a": true,
+  "a_b_started_differ": true,
+  "resume_skip_lines": 5,
+  "boxloop_before_after": {
+   "bg,twin": [
+    4,
+    3
+   ]
+  },
+  "box_level_resume": true,
+  "box_level_required": true,
+  "b_first_start_in_log": "2026-12-02 12:22:10",
+  "b_started": "2026-12-02 12:22:10",
+  "b_tied_to_tree_b": true,
+  "b_resume_lines": 0,
+  "b_first_boxloop_vs_a_before": {
+   "bg,twin": [
+    4,
+    4
+   ]
+  },
+  "b_boxloop_matches_a": true,
+  "a_evidenced": true,
+  "b_uninterrupted": true,
+  "evidenced": true
+ },
+ "passed": true
+}
+RESUME COMPARE PASS

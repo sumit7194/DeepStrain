@@ -1,0 +1,52 @@
+{
+ "n_boxes": 20,
+ "n_writes": 60,
+ "median_bytes": 6273,
+ "full_sync_s_median": 0.009167520998744294,
+ "full_sync_s_max": 0.012445041968021542,
+ "extra_s_median": 0.007048208557534963,
+ "extra_s_p90": 0.008474001160357148,
+ "extra_s_max": 0.010432666924316436,
+ "over_1s": 0
+}
+
+== m_d_cost.py:
+"""Review 3 m-d cost (the Bridge 2026-12-02): per-box wall time of write_box's full-synced atomic write vs the old plain
+temp+rename, on the REAL box files of a stub tree after s2bg, written to a scratch dir on the same APFS volume.
+    T2_SET=fresh_stub T2_TEST=1 <venv python> m_d_cost.py <tree> <scratch dir>"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, "/Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark")
+import dataset as DS  # noqa: E402
+
+tree, out = Path(sys.argv[1]), Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+boxes = sorted((tree / "results/coh2t/L128").glob("box_*.npz"))
+rows = []
+for rep in range(3):
+    for b in boxes:
+        z = np.load(b)
+        meta, arrs = str(z["meta"]), {k: z[k] for k in z.files if k != "meta"}
+        dst = out / b.name
+        t0 = time.perf_counter()
+        tmp = dst.with_name(dst.stem + ".tmp.npz")
+        np.savez_compressed(tmp, meta=meta, **arrs)
+        os.replace(tmp, dst)
+        t1 = time.perf_counter()
+        DS.atomic_write(dst, lambda f: np.savez_compressed(f, meta=meta, **arrs), tmp=dst.with_name(dst.stem + ".tmp.npz"))
+        t2 = time.perf_counter()
+        rows.append(dict(box=b.name, bytes=dst.stat().st_size, plain_s=t1 - t0, full_sync_s=t2 - t1))
+        dst.unlink()
+d = np.array([r["full_sync_s"] - r["plain_s"] for r in rows])
+f = np.array([r["full_sync_s"] for r in rows])
+res = dict(n_boxes=len(boxes), n_writes=len(rows), median_bytes=int(np.median([r["bytes"] for r in rows])),
+           full_sync_s_median=float(np.median(f)), full_sync_s_max=float(f.max()),
+           extra_s_median=float(np.median(d)), extra_s_p90=float(np.percentile(d, 90)), extra_s_max=float(d.max()),
+           over_1s=int((f > 1).sum()))
+print(json.dumps(res, indent=1))

@@ -303,6 +303,31 @@
       before it (fixed in afa92f7). With no fallback, the case aborted the suite instead of reporting a FAIL (fixed in
       1d21513).
 
+19. **Attempt 17 (at 11206dd, 2026-12-02 11:12-16:24): every stage ran, and both A6.12 conditions are met.**
+    - **Records:** tools/t2_attempt17_run.out (the run log), t2_attempt17_resume_compare.out, t2_resume_compare_test.out,
+      t2_resume_compare_revert.out, t2_attempt17_m_d_cost.out.
+    - **Pre-run tests:** a6 88/88, band 13/13 + plant, gates 16/16, verdict refusal 3/3, ablation 4/4, code_moved in
+      the sandbox 7/7.
+    - **F1, F2, F3a, F3b** passed. Then clean, make, inject, y1bg, stage1bg.
+    - **The interrupt was at box level.** A was stopped at "(1/4)" in the bg,twin loop. On the resume: five RESUME skip
+      lines, BOXLOOP 4 then 3. **B ran uninterrupted:** FIRST START 12:22:10 equals its `.started`, no RESUME line,
+      first BOXLOOP 4 equals A's.
+    - **Comparator self-test on clones of the real tree B: 38/38.** On the copy with m-a and m-b reverted: 33 pass and
+      exactly (28), (29), (30), (31), (32) FAIL.
+    - **RESUME COMPARE PASS:** 512 files, 0 differ, 36 equal-not-identical (timing, footprint and timestamp keys only).
+    - **MAJOR 1 live check:** k1, where attempt 16 was refused, passed its preamble ("code and venv unchanged since")
+      and ran to STAGE k1 DONE. So did fg, gates and verdict.
+    - **fg** took 3.43 h, against 0.65-2.3 h in earlier attempts: the memory guard paused it four times on box-wide
+      pressure. Its footprint peaked at 5.49 GB, above the 4 GB inform line (no action).
+    - **Gates and verdict:** the expected refusal on capped stub inputs, then the R exercise and the write. Readback PASS
+      (non-finite exactly [thr_cascade -inf]; 16 top-level keys, none missing or extra).
+    - **m-d cost:** 60 writes of the 20 real box files (4 boxes x 5 kinds). Full-synced write: median 9.2 ms, max
+      12.4 ms. Extra over a plain temp + rename: median 7.0 ms, p90 8.5 ms, max 10.4 ms, per FILE, so about 35 ms per box
+      of five kinds. None over 1 s.
+      - *Scope:* stub box files are small (median 6.3 kB; the tuning set's are median 21.6 kB, max 530 kB). Timed outside
+        the sandbox, right after s2bg, not under the real run's load.
+    - Trees deleted: 26.91 -> 37.72 GB free.
+
 ## Desk pass: every assert and hard failure reachable from `t2_verdict.gates()` and `verdict()` (the Bridge, after attempt 8)
 
 (a) = a real gate or integrity check; it keeps failing closed. (b) = it assumes a property of real data that the stub

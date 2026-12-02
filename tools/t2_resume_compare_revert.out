@@ -1,0 +1,50 @@
+== reverted comparator (A6.12 rule 10): sed copy of tools/t2_resume_compare.py; diff from the real one (the test file is unchanged):
+53c53
+< VALIDATED = ("s2bg",)                                     # review 3 m-a: any other --stage is a COMPARE ERROR
+---
+> VALIDATED = STAGES                                     # review 3 m-a: any other --stage is a COMPARE ERROR
+240c240
+<     ev["b_uninterrupted"] = ev["b_tied_to_tree_b"] and ev["b_resume_lines"] == 0 and ev["b_boxloop_matches_a"]
+---
+>     ev["b_uninterrupted"] = True
+== its self-test on clones of the real tree B:
+ok   (0) two clones of the real tree, interruption evidenced -> PASS: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (0v) the same, resume log without RESUME lines -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (1) 1-ulp change in a real box array -> FAIL: FAIL {'differ': [('results/coh2t/L128/box_0000_bg.npz', ["npz: ['H_rho: 1 element(s) differ in bytes']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (2) kept-key change in c11true_plant.json ('l_max',), marker re-hashed -> FAIL: FAIL {'differ': [('results/coh2t/t2/c11true_plant.json', ["json values differ at ['l_max']"]), ('state/t2_fresh/steps/s2bg/coh2t_c11true.py__plant.json', ["results/coh2t/t2/c11true_plant.json: hashes differ and the file is not equal under the rules (json values differ at ['l_max'])"])], 'only_A': [], 'on
+ok   (3) s2bg done marker on one side only -> FAIL: FAIL {'differ': [('state/t2_fresh/s2bg', ["the stage's own done marker is missing on side(s) ['B']"])], 'only_A': ['state/t2_fresh/s2bg'], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (4) attempt-14 pattern -> PASS, the 3 markers listed with dropped keys: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 7, 'vacuous': ''}
+ok   (5) marker hash difference, recorded file missing on the other side -> FAIL: FAIL {'differ': [('state/t2_fresh/steps/s2bg/coh2t_c11true.py__valid.json', ["results/coh2t/t2/c11true_valid.json: tree A's marker hash does not match its own file (missing or changed)", 'results/coh2t/t2/c11true_valid.json: hashes differ and the file is missing on a side'])], 'only_A': [], 'only_B': ['r
+ok   (6) `model` changed in c11true_sizing.json -> FAIL: FAIL {'differ': [('results/coh2t/t2/c11true_sizing.json', ["json values differ at ['model']"]), ('state/t2_fresh/steps/s2bg/coh2t_c11true.py__sizing.json', ["results/coh2t/t2/c11true_sizing.json: hashes differ and the file is not equal under the rules (json values differ at ['model'])"])], 'only_A': [], 
+ok   (7) stale marker (file changed, marker not) -> FAIL: FAIL {'differ': [('state/t2_fresh/steps/s2bg/coh2t_c11true.py__sizing.json', ["results/coh2t/t2/c11true_sizing.json: tree B's marker hash does not match its own file (missing or changed)"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 1, 'vacuous': ''}
+ok   (8) init's 'stub' done marker changed -> FAIL: FAIL {'differ': [('state/t2_fresh/init', ["done marker neither byte-identical nor a timestamp on each side: b'stub' vs b'stubX'"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (9) a json int -> float ('l_max',) -> FAIL: FAIL {'differ': [('results/coh2t/t2/c11true_sizing.json', ["json values differ at ['l_max']"]), ('state/t2_fresh/steps/s2bg/coh2t_c11true.py__sizing.json', ["results/coh2t/t2/c11true_sizing.json: hashes differ and the file is not equal under the rules (json values differ at ['l_max'])"])], 'only_A': [], 
+ok   (10) 0.0 in A, -0.0 in B, same box element -> FAIL: FAIL {'differ': [('results/coh2t/L128/box_0000_bg.npz', ["npz: ['H_rho: 1 element(s) differ in bytes']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (11) different NaN payloads, same element -> FAIL: FAIL {'differ': [('results/coh2t/L128/box_0000_bg.npz', ["npz: ['H_rho: 1 element(s) differ in bytes']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (12a) a kept key added/changed in a box npz meta -> FAIL: FAIL {'differ': [('results/coh2t/L128/box_0000_bg.npz', ["npz: ['meta.t2_test_kept']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (12b) a dropped key (seconds) in a box npz meta -> PASS, listed: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 1, 'vacuous': ''}
+ok   (13) a symlink in B -> FAIL: FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': ['results/t2_link (symlink)'], 'listed': 0, 'vacuous': ''}
+ok   (14) an empty directory in B only -> FAIL: FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': ['results/t2_empty_dir'], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (15) a step marker on one side only -> FAIL: FAIL {'differ': [], 'only_A': ['state/t2_fresh/steps/s2bg/coh2t_c11true.py__valid.json'], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (16) a marker label changed -> FAIL: FAIL {'differ': [('state/t2_fresh/steps/s2bg/coh2t_c11true.py__plant.json', ["marker fields differ: ['label']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (17) a marker recording an extra file -> FAIL: FAIL {'differ': [('state/t2_fresh/steps/s2bg/coh2t_c11true.py__plant.json', ["recorded-file sets differ: only A [], only B ['results/coh2t/t2/c11true_sizing.json']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (18) a json re-serialised with another indent -> PASS, listed as formatting: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 2, 'vacuous': ''}
+ok   (19) a json that does not parse -> ERROR: ERROR /private/tmp/claude-501/-Users-sumit-Github-BlackHole/dcc1807f-7098-45f5-a1fc-8045bfd32a11/scratchpad/rctest17r/tmpq8tyhv51/B/results/coh2t/t2/c11true_valid.json: does not parse as json (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))
+ok   (20) an object array in a box npz -> ERROR: ERROR box_0000_bg.npz: npz could not be read without pickle (Object arrays cannot be loaded when allow_pickle=False)
+ok   (21) a .tmp leftover in A -> PASS, listed as a leftover: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (22) the log's first-started is not A's -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (23) A and B share one .started (one run) -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (24) no box-level resume (BOXLOOP 12 then 12) -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (24b) no BOXLOOP lines at all -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (25) RESUME lines of another stage only -> FAIL (vacuous): FAIL {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': 'no evidence that A was interrupted and resumed and B was not (see interruption: a_evidenced, b_uninterrupted)'}
+ok   (26) the s2bg done marker missing on BOTH sides -> FAIL: FAIL {'differ': [('state/t2_fresh/s2bg', ["the stage's own done marker is missing on side(s) ['A', 'B']"])], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+ok   (27) meta.c12.f64_seconds differs -> PASS, listed with the dropped key: PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 1, 'vacuous': ''}
+FAIL (28) B's log has a RESUME line (B resumed too) -> FAIL (vacuous): PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+FAIL (29) B's FIRST START is not B's .started -> FAIL (vacuous): PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+FAIL (30) B's first BOXLOOP N (11) differs from A's pre-resume N (12) -> FAIL (vacuous): PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+FAIL (31) no BOXLOOP in B's log -> FAIL (vacuous): PASS {'differ': [], 'only_A': [], 'only_B': [], 'dirs': [], 'odd': [], 'listed': 0, 'vacuous': ''}
+FAIL (32) CLI --stage k1 -> COMPARE ERROR, exit 2: exit 1, RESUME COMPARE FAIL
+ok   (33) CLI without --b-log -> exit 2 (argparse): exit 2, t2_resume_compare.py: error: the following arguments are required: --b-log
+ok   (34) CLI on case (0)'s trees and logs -> PASS, exit 0: exit 0, RESUME COMPARE PASS
+tree /Users/sumit/Github/BlackHole/primordial_blackhole_search/benchmark/fresh_stub: 512 files; box box_0000_bg.npz array H_rho
+33 passed, 5 failed (of 38)
