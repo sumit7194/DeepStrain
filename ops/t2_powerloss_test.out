@@ -1,3 +1,4 @@
+HEAD d7803a7be60365017b2a78baa130cc2c4d9ff2b3 2026-12-02 22:49:48: /usr/bin/python3 -I ops/t2_powerloss_test.py
 ok   start on an empty tree: allowed, boot recorded: T2 A6.13 boot check ok: stage init, boot {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E38', 'boottime': 1795849593}
 ok   the same boot: allowed: T2 A6.13 boot check ok: stage fetch, boot {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E38', 'boottime': 1795849593}
 ok   boottime within the 120 s tolerance, same session: allowed: 
@@ -13,7 +14,18 @@ ok   a planted .npy (right length, zeroed tail) inside the window is listed: 0
 ok   the same file outside the window is not: 
 ok   a file later than the last log line is listed: 
 ok   a flushed box output is not listed: 
-ok   a *.tmp* leftover is not listed: 
+ok   a temp leftover is not listed: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): state/t2_fresh/steps/fg/evil/raw.npy: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/t2/full/newthing.json: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/t2/anything/deep.json: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): state/coh2t/k1mt/sub/x.json: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/t2/k1mt/box_1/x.npz: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/t2/newthing.json: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/L128/box_0001_bg.tmp.evil: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): state/t2_fresh/steps/fg/evil.json: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/L128_c12/box_0001_full_x/y_f32.npz: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): results/coh2t/L128/box_0001_newkind.npz: 
+ok   deeper or unnamed inside an exempt folder -> LISTED (UNKNOWN): injectionsXcsv: 
 ok   a file no rule names is listed (UNKNOWN): 
 ok   full-path ww AND the flushed done marker that vouches for it are listed: 
 ok   C12_STOP is listed (and marked never removed): 
@@ -30,10 +42,11 @@ ok   wrapper: planted boot session -> exit 8, nothing run: REFUSED (T2 A6.13): t
 ok   wrapper: an uncommitted change under ops/ -> exit 8, nothing run: REFUSED (T2 A6.13): ops/ has uncommitted or untracked changes
 ok   wrapper: an unknown stage -> refused: 
 ok   no file in the code dirs names the tool (imported by no stage): []
-ok   the tool imports no repo module (it runs under /usr/bin/python3 -I): ['argparse', 'ast', 'datetime', 'fcntl', 'fnmatch', 'hashlib', 'json', 'os', 'pathlib', 're', 'subprocess', 'sys', 'time']
+ok   the tool imports no repo module (it runs under /usr/bin/python3 -I): ['argparse', 'ast', 'datetime', 'fcntl', 'hashlib', 'json', 'os', 'pathlib', 're', 'subprocess', 'sys', 'time']
 ok   every write / existence test in the step-6 modules is classified; no 'not run' site is reachable: 114 functions with a write or an existence test in 23 step-6 modules (122 writes, 118 existence tests); unclassified or moved [], gone [], without a class []
 'not run by step 6' but reachable from a t
 ok   the table as committed passes there too: 
 ok   a writer missing from the table: fails: 
 ok   a reachable writer classed 'not run by step 6': fails: 
-37 passed, 0 failed (of 37)
+48 passed, 0 failed (of 48)
+rc=0

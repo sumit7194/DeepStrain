@@ -1,0 +1,98 @@
+A6.13 condition 3 (the Bridge, 2026-12-02): the new rules over a stub tree. Stub attempt 18 (listing only), main 7f60ed1e18e3d905d656b291c7a138c4d0d65714,
+tool ops/t2_powerloss.py at d7803a7be60365017b2a78baa130cc2c4d9ff2b3, stand-in data (T2_SET=fresh_stub), every stage make .. verdict, 2026-12-02 18:12-22:49.
+Every file name under the stub root was sampled each 10 s during the run; the final tree was listed by the tool's listing() before the stub tree was deleted.
+The 20 UNKNOWN sampled names are state/y1/tmp<random>/bg_k#.csv: the tempfile.TemporaryDirectory(dir=STATE) of y1_bank.submit()'s A3.4 identity
+check (y1_bank.py:455), deleted when the check ends and read by nothing. Not a product; a leftover after a power cut is listed as UNKNOWN (the default).
+Final tree: 0 UNKNOWN. The run log's own lines follow the listing.
+
+FINAL TREE 881 {'hashed': 168, 'flushed': 252, 'LISTED': 461}
+UNKNOWN in the final tree: []
+EVERY NAME SAMPLED DURING THE RUN 1378 {'manifest': 48, 'flushed': 252, 'LISTED': 776, 'series': 144, 'with_data': 112, 'UNKNOWN': 20, 'temp': 2, 'bg_phase': 24}
+UNKNOWN among them: ['state/y1/tmpnurctxkn/bg_k0.csv', 'state/y1/tmpnurctxkn/bg_k1.csv', 'state/y1/tmpnurctxkn/bg_k10.csv', 'state/y1/tmpnurctxkn/bg_k11.csv', 'state/y1/tmpnurctxkn/bg_k12.csv', 'state/y1/tmpnurctxkn/bg_k13.csv', 'state/y1/tmpnurctxkn/bg_k14.csv', 'state/y1/tmpnurctxkn/bg_k15.csv', 'state/y1/tmpnurctxkn/bg_k16.csv', 'state/y1/tmpnurctxkn/bg_k17.csv', 'state/y1/tmpnurctxkn/bg_k18.csv', 'state/y1/tmpnurctxkn/bg_k19.csv', 'state/y1/tmpnurctxkn/bg_k2.csv', 'state/y1/tmpnurctxkn/bg_k3.csv', 'state/y1/tmpnurctxkn/bg_k4.csv', 'state/y1/tmpnurctxkn/bg_k5.csv', 'state/y1/tmpnurctxkn/bg_k6.csv', 'state/y1/tmpnurctxkn/bg_k7.csv', 'state/y1/tmpnurctxkn/bg_k8.csv', 'state/y1/tmpnurctxkn/bg_k9.csv']
+48 data/@_#.npy
+1 injections.csv
+1 manifest.json
+47 results/coh2t/L128/box_#_(bg|twin|fg|null|wrong|dec_sg|dec_train|dec_drift|allen_off|allen_on|allen_fail).npz
+1 results/coh2t/L128/decoy_calibration.json
+1 results/coh2t/N1.json
+11 results/coh2t/reduced/L128_(bg|twin|fg|null|wrong|dec_sg|dec_train|dec_drift|allen_off|allen_on|allen_fail).npz
+1 results/coh2t/series_sha256.json
+7 results/coh2t/t2/(c11true_sizing|c11true_plant|c11true_valid|k1mt_sizing|k1mt_gate|t2_gates|t2_verdict).json
+56 results/coh2t/t2/full/(fg|wrong|dec_sg|dec_train|dec_drift|sweep_a#.#)_#.npz
+2 results/coh2t/t2/full/(reduced|f2_full_eval).json
+8 results/coh2t/t2/k1mt/box_#_k1mc_r#.npz
+1 results/oracle_snr.csv
+8 results/y1_bins/fg_#.json
+24 results/y1_bins/noise_#.npz
+48 state/coh2c/rows_@_#.json
+48 state/coh2c/wsnip_@_#.npy
+48 state/coh2c/ww_@_#.npy
+2 state/coh2t/(plan|plan_bg).json
+129 state/coh2t/chunk/(refs_L#_tid#|twin_@_#|sig_@_#_(fg|wrong)|dec_@_#).npy
+266 state/coh2t/full/(ww_@_*.npy|wsnip_@_*.npy|v_@_*.npz)
+1 state/coh2t/full/chunk_keys.json
+112 state/coh2t/full/done_@_*.json
+1 state/coh2t/grids/L#_tid#.npz
+96 state/coh2t/k1/pyc_@_#_r#.npy
+2 state/coh2t/k1mt/plan_r#.json
+1 state/coh2t/k2/k2_selection.json
+48 state/coh2t/kern/kern_@_#.npz
+48 state/coh2t/v/v_@_#.npz
+24 state/oracle/#.json
+2 state/realbg/(caught|caught_bg).json
+48 state/realbg/gates_@_#.json
+1 state/seed.json
+19 state/t2_fresh/((init|fetch|inject|y1bg|stage1bg|s2bg|k1|fg|gates|verdict)|(init|fetch|inject|y1bg|stage1bg|s2bg|k1|fg|gates|verdict).started|n1_preflight.json)
+14 state/t2_fresh/steps/fg/(oracle_snr.py|y1_fgdrive.py|y1_bank.py__submit|realbg_cascade.py__caught|coh2t_drive.py__(plan_fg|prepseries|calib__128|n1|dropseries)|coh2t_reduce.py__reduce__128|coh2t_full.py__(run__fg,wrong|run__dec_sg,dec_train,dec_drift,sweep|reduce|evaluate)).json
+1 state/t2_fresh/steps/gates/t2_verdict.py__gates.json
+1 state/t2_fresh/steps/inject/injections.py__table__--lock__*.json
+5 state/t2_fresh/steps/k1/coh2t_(drive.py__dropseries|k1mt.py__(size|loop__#|gate)).json
+9 state/t2_fresh/steps/s2bg/coh2t_(drive.py__(plan_bg|n1_preflight|prepseries|hashseries|vseries)|reduce.py__reduce__128|c11true.py__(sizing|plant|valid)).json
+49 state/t2_fresh/steps/stage1bg/(realbg_cascade.py__gates__@__#|realbg_cascade.py__caught_bg).json
+1 state/t2_fresh/steps/verdict/t2_verdict.py__verdict.json
+2 state/t2_fresh/steps/y1bg/y1_bank.py__(noise|submit_bg).json
+8 state/y1/fg_#.json
+24 state/y1/noise_#.npz
+48 state/y1/win_#_p#.npz
+24 submissions/y1/bg_k#.csv
+1 submissions/y1/bg_phase.json
+8 submissions/y1/fg_r#.csv
+RULES with no file in this run: ['state/powerloss/(boot.jsonl|list_*.json|rulings_*.json)', 'state/PAUSE', 'data/*.hdf5', 'state/fetch_state.json', 'state/y1/ckpt_noise_#.npz', 'results/coh2t/(L128_c12|t2/k1mt_c12)/C12_STOP', 'results/coh2t/(L128_c12|t2/k1mt_c12)/box_#_((bg|twin|fg|null|wrong|dec_sg|dec_train|dec_drift|allen_off|allen_on|allen_fail)|k1mc|full_*)_(f32|f64_breach).npz', 'state/t2_fresh/steps/init/fetch.py__fresh_init.json', 'state/t2_fresh/steps/fetch/fetch.py__fetch.json']
+
+--- run log (launch-guard lines omitted)
+gate: fleet 5.77 cap 8 2026-12-02 18:27:46
+2026-12-02 18:27:46 START stub attempt 18 (listing) at 7f60ed1e18e3; free 36.39 GB
+2026-12-02 18:27:46 BOUNDARY before clean: free 36.39 GB, need 0.01 GB
+started t2stubD_clean pid 62019 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 18:27:59 DONE clean: free 36.44 GB
+2026-12-02 18:27:59 BOUNDARY before make: free 36.44 GB, need 3.5 GB
+started t2stubD_make pid 62230 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 18:45:34 DONE make: free 33.09 GB
+2026-12-02 18:45:34 BOUNDARY before inject: free 33.09 GB, need 0.1 GB
+started t2stubD_inject pid 70269 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 18:45:48 DONE inject: free 33.09 GB
+2026-12-02 18:45:48 BOUNDARY before y1bg: free 33.09 GB, need 0.3 GB
+started t2stubD_y1bg pid 70445 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 19:04:32 DONE y1bg: free 32.81 GB
+2026-12-02 19:04:32 BOUNDARY before stage1bg: free 32.81 GB, need 0.4 GB
+started t2stubD_stage1bg pid 80336 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 19:29:07 DONE stage1bg: free 31.53 GB
+2026-12-02 19:29:07 BOUNDARY before s2bg: free 31.53 GB, need 4.0 GB
+started t2stubD_s2bg pid 94730 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 19:47:01 DONE s2bg: free 29.07 GB
+2026-12-02 19:47:01 BOUNDARY before k1: free 29.07 GB, need 4.0 GB
+started t2stubD_k1 pid 6425 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 19:53:44 DONE k1: free 32.26 GB
+2026-12-02 19:53:44 BOUNDARY before fg: free 32.26 GB, need 3.9 GB
+started t2stubD_fg pid 9518 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 22:43:53 DONE fg: free 33.18 GB
+2026-12-02 22:43:53 BOUNDARY before gates: free 33.18 GB, need 0.1 GB
+started t2stubD_gates pid 97284 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 22:44:15 DONE gates: free 33.18 GB
+2026-12-02 22:44:15 BOUNDARY before verdict: free 33.18 GB, need 0.1 GB
+started t2stubD_verdict pid 97554 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 22:48:37 DONE verdict: free 33.51 GB
+2026-12-02 22:48:53 LISTING rc=0 FINAL TREE 881 {'hashed': 168, 'flushed': 252, 'LISTED': 461} UNKNOWN in the final tree: [] 
+started t2stubD_clean pid 99614 (footprint inform above 4194304 KB; pause-and-alert guard)
+2026-12-02 22:49:15 STUB TREE DELETED: free before 33.51 GB, after 37.31 GB
+ATTEMPT18 END 2026-12-02 22:49:15
