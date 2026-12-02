@@ -264,8 +264,8 @@ try:
         (td / "tools" / "state" / "s.py").write_text("")
         (td / "tools" / "d.npz").write_text("")
         got = LK.code_moved(h_now)
-        check("m5 untracked and ignored code listed; state/ and non-code untracked not",
-              got == ["tools/ign.py", "tools/new.py"], got)
+        check("m5 untracked and ignored code listed, under a state/ dir too (83d7620: only the sandbox's deny list is "
+              "excluded); non-code untracked not", got == ["tools/ign.py", "tools/new.py", "tools/state/s.py"], got)
     def lock_repo(*locks):
         """A throwaway repo whose commits each write reports/stepT2_lock.json (None = delete it); returns its path."""
         td = Path(tempfile.mkdtemp())
