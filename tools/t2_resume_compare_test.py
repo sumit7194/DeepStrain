@@ -17,6 +17,10 @@ case names, and checks the outcome AND that it is reached for the intended reaso
   (16) a marker label changed -> FAIL   (17) a marker recording an extra file -> FAIL
   (18) a json re-serialised (indent only) -> PASS, listed as formatting   (19) a file that does not parse -> ERROR
   (20) an object array in an npz -> ERROR   (21) a .tmp leftover -> PASS, listed as a leftover
+A6.12 (review 2): every case's B gets its own s2bg.started and a log tied to A's (the baseline evidence); then
+  (22) the log's "first started" is not A's -> FAIL   (23) A and B share one .started (one run) -> FAIL
+  (24) no box-level resume in the log (step-boundary interruption) -> FAIL   (25) RESUME lines of another stage -> FAIL
+  (26) the s2bg done marker missing on BOTH sides -> FAIL   (27) meta.c12.f64_seconds differs -> PASS, listed
     python3 tools/t2_resume_compare_test.py --tree <real stub tree after s2bg> --work <dir on the same APFS volume>"""
 import argparse
 import hashlib
@@ -42,8 +46,19 @@ STEPS = Path("state/t2_fresh/steps/s2bg")
 C11 = {m: Path(f"results/coh2t/t2/c11true_{m}.json") for m in ("sizing", "plant", "valid")}
 MK = {m: STEPS / f"coh2t_c11true.py__{m}.json" for m in C11}
 DONE, INIT = Path("state/t2_fresh/s2bg"), Path("state/t2_fresh/init")
-GOOD_LOG = "T2FRESH RESUME stage s2bg (first started x)\nT2FRESH RESUME skip coh2t_drive.py plan_bg (marked done x)\n"
-need = [*C11.values(), *MK.values(), DONE, INIT]
+STARTED = Path("state/t2_fresh/s2bg.started")
+
+
+def good_log(A, stage="s2bg", before=12, after=7):
+    wall = (A / STARTED).read_text().split(maxsplit=1)[1]
+    return (f"[t] T2FRESH BOXLOOP bg,twin: {before} boxes left at launch\n"
+            f"[t] T2FRESH RESUME stage {stage} (first started {wall})\n"
+            "[t] T2FRESH RESUME skip coh2t_drive.py plan_bg (marked done x)\n"
+            f"[t] T2FRESH BOXLOOP bg,twin: {after} boxes left at launch\n")
+
+
+GOOD_LOG = good_log
+need = [*C11.values(), *MK.values(), DONE, INIT, STARTED]
 missing = [str(p) for p in need if not (T / p).is_file()]
 boxes = sorted((T / "results/coh2t/L128").glob("box_*_bg.npz"))
 assert not missing and boxes, f"not a real stub tree after s2bg: missing {missing}, {len(boxes)} bg boxes"
@@ -116,16 +131,19 @@ def at(d, path, fn):
     d[path[-1]] = fn(d[path[-1]])
 
 
-def case(name, mutate, want, reason=None, log=GOOD_LOG):
-    """want: PASS / FAIL / ERROR; reason: a callable on the result that must hold too."""
+def case(name, mutate, want, reason=None, log=GOOD_LOG, two_runs=True):
+    """want: PASS / FAIL / ERROR; reason: a callable on the result that must hold too. B gets its own .started (two
+    runs) and the log, unless given, is tied to A's .started with a box-level resume (A6.12)."""
     w = Path(tempfile.mkdtemp(dir=args.work))
     try:
         A, B = w / "A", w / "B"
         for d in (A, B):
             subprocess.run(["cp", "-c", "-R", str(T), str(d)], check=True)
+        if two_runs:
+            (B / STARTED).write_text("1924992000.0 2031-01-01 00:00:00")
         mutate(A, B)
         try:
-            r = trc.compare(A, B, "s2bg", log)
+            r = trc.compare(A, B, "s2bg", log(A) if callable(log) else log)
             got = "PASS" if r["passed"] else "FAIL"
         except trc.CompareError as e:
             r, got = dict(error=str(e)), "ERROR"
@@ -256,6 +274,35 @@ case("(20) an object array in a box npz -> ERROR",
 case("(21) a .tmp leftover in A -> PASS, listed as a leftover",
      lambda A, B: (A / "results/coh2t/t2/c11true_valid.json.tmp").write_text("{"), "PASS",
      lambda r: r["tmp_leftovers_interrupted"] == ["results/coh2t/t2/c11true_valid.json.tmp"])
+case("(22) the log's first-started is not A's -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and not r["interruption"]["tied_to_tree_a"],
+     log=lambda A: good_log(A).replace("(first started ", "(first started 1999-01-01 00:00:00 x"))
+case("(23) A and B share one .started (one run) -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and not r["interruption"]["a_b_started_differ"], two_runs=False)
+case("(24) no box-level resume (BOXLOOP 12 then 12) -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and not r["interruption"]["box_level_resume"], log=lambda A: good_log(A, after=12))
+case("(24b) no BOXLOOP lines at all -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and r["interruption"]["boxloop_before_after"] == {},
+     log=lambda A: "".join(l + "\n" for l in good_log(A).splitlines() if "BOXLOOP" not in l))
+case("(25) RESUME lines of another stage only -> FAIL (vacuous)", none, "FAIL",
+     lambda r: "vacuous" in r and not r["interruption"]["resume_stage_line"],
+     log=lambda A: good_log(A).replace("RESUME stage s2bg", "RESUME stage k1"))
+case("(26) the s2bg done marker missing on BOTH sides -> FAIL", lambda A, B: ((A / DONE).unlink(), (B / DONE).unlink()),
+     "FAIL", fb(DONE))
+
+
+def f64(v):
+    def f(z):
+        m = json.loads(str(z["meta"]))
+        m.setdefault("c12", {})["f64_seconds"] = v
+        z["meta"] = np.array(json.dumps(m))
+    return f
+
+
+case("(27) meta.c12.f64_seconds differs -> PASS, listed with the dropped key", lambda A, B: (edit_box(A, f64(1.5)),
+                                                                                         edit_box(B, f64(2.5))), "PASS",
+     lambda r: any(e["file"] == str(BOX) and "meta.c12.f64_seconds" in e["dropped_keys"]
+                   for e in r["equal_not_identical"]))
 print(f"tree {T}: {r0['files_compared']} files; box {BOX.name} array {FARR}")
 print(f"{sum(results)} passed, {len(results) - sum(results)} failed (of {len(results)})")
 sys.exit(0 if all(results) else 1)

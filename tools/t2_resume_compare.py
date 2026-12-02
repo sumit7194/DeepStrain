@@ -5,8 +5,9 @@ every allowance is narrow and printed. VALIDATED FOR s2bg TREES ONLY (k1 / fg tr
 were never run through it).
 
 PRE-DECLARED non-deterministic content:
-  - json / npz-meta keys anywhere in a record: env, seconds, peak_footprint_mb, peak_rss_mb, at, adopted (`model` is
-    NOT dropped); a difference under one of these keys is allowed and LISTED
+  - json / npz-meta keys anywhere in a record: env, seconds, peak_footprint_mb, peak_rss_mb, at, adopted, f64_seconds
+    (A6.12: coh2t_drive's C12 arbitration wall-clock time); `model` is NOT dropped; a difference under one of these
+    keys is allowed and LISTED
   - <state>/t2_fresh/<stage>.started: the wall-clock time of first launch; excluded
   - (a) <state>/t2_fresh/<stage> (stage DONE marker): on both sides or neither; byte-identical (the test stub writes
     the literal "stub" into init / fetch), or a single "%Y-%m-%d %H:%M:%S" timestamp on each side (value not compared)
@@ -20,8 +21,12 @@ Everything else is strict:
     compared as json under the json rule; object arrays are refused (allow_pickle=False)
   - the file and directory sets equal (empty directories count); a symlink or special file anywhere is a FAIL
   - every file that differs in bytes but compares equal is listed, with the dropped keys if any
-  - the interruption must be evidenced: the resumed run's log (--resume-log) carries "RESUME stage <stage>" and at
-    least one "RESUME skip"; otherwise the compare is VACUOUS and FAILS
+  - the stage's own done marker <state>/t2_fresh/<stage> exists on BOTH sides (A6.12)
+  - the interruption must be evidenced FROM TREE A's OWN RUN (A6.12): the log (--resume-log) carries "RESUME stage
+    <stage> (first started X)" with X = the wall-clock part of A's <stage>.started; A's and B's .started differ (two
+    runs); at least one "RESUME skip"; and for s2bg a BOX-LEVEL resume: a "BOXLOOP <kinds>: N boxes left at launch"
+    line before the RESUME line and one for the same kinds after it with 0 < M < N (a box written, a box left).
+    Otherwise the compare is VACUOUS and FAILS
 Outcomes: PASS (exit 0); FAIL (exit 1); COMPARE ERROR (exit 2: the comparator could not evaluate, e.g. a file that does
 not parse). FAIL and ERROR both block.
     python3 tools/t2_resume_compare.py --stage s2bg --resume-log <log> <tree A> <tree B>"""
@@ -37,7 +42,8 @@ from pathlib import Path
 
 import numpy as np
 
-DROP = {"env", "seconds", "peak_footprint_mb", "peak_rss_mb", "at", "adopted"}
+DROP = {"env", "seconds", "peak_footprint_mb", "peak_rss_mb", "at", "adopted", "f64_seconds"}
+BOXLOOP = re.compile(r"T2FRESH BOXLOOP (\S+): (\d+) boxes left at launch")       # t2_fresh.run_kinds
 STAGES = ("init", "fetch", "inject", "y1bg", "stage1bg", "s2bg", "k1", "fg", "gates", "verdict")   # t2_fresh.ORDER
 
 
@@ -189,10 +195,28 @@ def compare_step(rel, A, B):
     return listed, probs
 
 
-def interruption(stage, log_text):
-    st = bool(re.search(rf"RESUME stage {re.escape(stage)}\b", log_text))
-    skips = len(re.findall(r"RESUME skip ", log_text))
-    return dict(resume_stage_line=st, resume_skip_lines=skips, evidenced=st and skips >= 1)
+def interruption(stage, log_text, A, B):
+    """Evidence, tied to tree A, that A's run was interrupted and resumed (inside the box loop, for s2bg)."""
+    sa, sb = (T / "state" / "t2_fresh" / f"{stage}.started" for T in (A, B))
+    wall_a = sa.read_text().split(maxsplit=1)[1] if sa.is_file() and len(sa.read_text().split(maxsplit=1)) == 2 else None
+    m = re.search(rf"RESUME stage {re.escape(stage)} \(first started (.+?)\)", log_text)
+    pos = m.start() if m else len(log_text)
+
+    def first(text):
+        out = {}
+        for k, n in BOXLOOP.findall(text):
+            out.setdefault(k, int(n))
+        return out
+    before, after = first(log_text[:pos]), first(log_text[pos:])
+    boxes = {k: [before[k], after[k]] for k in before if k in after}
+    ev = dict(resume_stage_line=bool(m), first_started_in_log=m.group(1) if m else None, a_started=wall_a,
+              tied_to_tree_a=bool(m) and wall_a is not None and m.group(1) == wall_a,
+              a_b_started_differ=sa.is_file() and sb.is_file() and sa.read_bytes() != sb.read_bytes(),
+              resume_skip_lines=len(re.findall(r"RESUME skip ", log_text[pos:])), boxloop_before_after=boxes,
+              box_level_resume=any(0 < m_ < n for n, m_ in boxes.values()), box_level_required=stage == "s2bg")
+    ev["evidenced"] = (ev["tied_to_tree_a"] and ev["a_b_started_differ"] and ev["resume_skip_lines"] >= 1
+                       and (ev["box_level_resume"] or not ev["box_level_required"]))
+    return ev
 
 
 def compare(A, B, stage, log_text):
@@ -226,7 +250,11 @@ def compare(A, B, stage, log_text):
         elif (A / p).read_bytes() != (B / p).read_bytes():
             listed.append(dict(file=str(p), kind="bytes differ, equal under the rules" + (
                 "" if dropped else " (formatting / key order only)"), dropped_keys=dropped))
-    ev = interruption(stage, log_text)
+    ev = interruption(stage, log_text, A, B)
+    own = Path("state") / "t2_fresh" / stage
+    if not ((A / own).is_file() and (B / own).is_file()):
+        differ[str(own)] = [f"the stage's own done marker is missing on side(s) "
+                            f"{[s for s, T in (('A', A), ('B', B)) if not (T / own).is_file()]}"]
     res = dict(stage=stage, files_compared=len(fa & fb), only_in_interrupted=sorted(map(str, fa - fb)),
                only_in_uninterrupted=sorted(map(str, fb - fa)), dirs_only_in_interrupted=sorted(map(str, da - db)),
                dirs_only_in_uninterrupted=sorted(map(str, db - da)), symlinks_or_special=odd_a + odd_b,
