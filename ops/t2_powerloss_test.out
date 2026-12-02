@@ -1,0 +1,39 @@
+ok   start on an empty tree: allowed, boot recorded: T2 A6.13 boot check ok: stage init, boot {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E38', 'boottime': 1795849593}
+ok   the same boot: allowed: T2 A6.13 boot check ok: stage fetch, boot {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E38', 'boottime': 1795849593}
+ok   boottime within the 120 s tolerance, same session: allowed: 
+ok   planted boottime an hour off: refused, exit 8: REFUSED (T2 A6.13): the machine rebooted since the last launch (recorded boot {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E38', 'boottime': 1795845993}, now {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E
+ok   planted boot session uuid: refused, exit 8: REFUSED (T2 A6.13): the machine rebooted since the last launch (recorded boot {'uuid': '000000000000000000000000000000000000', 'boottime': 1795849593}, now {'uuid': 'CEDE339D-8BFC-4DCF-BC27-7E1C39912E
+ok   a list naming another boot pair: refused: 
+ok   the right list, a listed file still in place: refused: REFUSED (T2 A6.13): 1 listed file(s) still in place, neither removed nor kept by the Bridge: ['state/coh2t/k1/pyc_H1_1_r30.npy']
+ok   ... kept by a ruling file: allowed: 
+ok   ... removed: allowed: 
+ok   ... and the new boot is now the recorded one: 
+ok   a .started stage with no boot record (launched around the wrapper): refused: REFUSED (T2 A6.13): stage(s) ['s2bg'] have a .started file but no boot record: launched around ops/t2_launch.sh
+ok   a planted .npy (right length, zeroed tail) inside the window is listed: 0
+ok   the same file outside the window is not: 
+ok   a file later than the last log line is listed: 
+ok   a flushed box output is not listed: 
+ok   a *.tmp* leftover is not listed: 
+ok   a file no rule names is listed (UNKNOWN): 
+ok   full-path ww AND the flushed done marker that vouches for it are listed: 
+ok   C12_STOP is listed (and marked never removed): 
+ok   strain matching the manifest sha256 is exempt; a mismatch is listed: 
+ok   a bg csv matching bg_phase.json is exempt: 
+ok   a series with no recorded hash is listed: 
+ok   read-only: every output is byte- and mtime-identical after `list`; only the list file is new: 1
+ok   each listed line names mtime, size, the rebuilding module and the guards: 
+ok   `list` is write-once: 
+ok   a log written after the reboot: the newest dated stamp before this boot is used: newest dated log stamp before this boot
+ok   wrapper: allowed launch runs run.sh with T2_SET=fresh_o3b and no stub variable: dial_blackhole_search/benchmark/t2_fresh.py'] dirs ['tools', 'primordial_blackhole_search/benchmark'] cmd benchmark/run.sh t2o3b_y1bg benchmark/t2_fresh.py y1bg
+ok   wrapper: a wrong hash still meets the launch guard (exit 7, nothing run): 7
+ok   wrapper: planted boot session -> exit 8, nothing run: REFUSED (T2 A6.13): the machine rebooted since the last launch (recorded boot {'uuid': '22222222222222222222222222222222
+ok   wrapper: an uncommitted change under ops/ -> exit 8, nothing run: REFUSED (T2 A6.13): ops/ has uncommitted or untracked changes
+ok   wrapper: an unknown stage -> refused: 
+ok   no file in the code dirs names the tool (imported by no stage): []
+ok   the tool imports no repo module (it runs under /usr/bin/python3 -I): ['argparse', 'ast', 'datetime', 'fcntl', 'fnmatch', 'hashlib', 'json', 'os', 'pathlib', 're', 'subprocess', 'sys', 'time']
+ok   every write / existence test in the step-6 modules is classified; no 'not run' site is reachable: 114 functions with a write or an existence test in 23 step-6 modules (122 writes, 118 existence tests); unclassified or moved [], gone [], without a class []
+'not run by step 6' but reachable from a t
+ok   the table as committed passes there too: 
+ok   a writer missing from the table: fails: 
+ok   a reachable writer classed 'not run by step 6': fails: 
+37 passed, 0 failed (of 37)
