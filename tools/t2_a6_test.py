@@ -610,9 +610,13 @@ try:
         def refuse(fd, op, *a):
             raise OSError(45, "simulated: F_FULLFSYNC not supported")
         fcntl.fcntl = refuse
-        DS.atomic_write(DS.ROOT / "fs.json", "y")
+        try:
+            DS.atomic_write(DS.ROOT / "fs.json", "y")
+            err = ""
+        except OSError as e:          # no fallback: the refusal escapes and the write fails
+            err = f"{type(e).__name__}: {e}"
         check("m-d F_FULLFSYNC refused -> os.fsync fallback on file and directory",
-              len(fs) == 2 and (DS.ROOT / "fs.json").read_text() == "y", f"fsync {len(fs)}")
+              not err and len(fs) == 2 and (DS.ROOT / "fs.json").read_text() == "y", err or f"fsync {len(fs)}")
     finally:
         fcntl.fcntl, os.fsync = real_fcntl, real_fsync
         (DS.ROOT / "fs.json").unlink(missing_ok=True)
