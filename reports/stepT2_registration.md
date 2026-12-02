@@ -841,7 +841,7 @@ step order of §6 stands; every change above is in code frozen at the step-4 com
 - **Fetch dry run watchdog.** If its 45-minute PAUSE fires, that is a clean pause, reported to the Bridge, not a silent
   stop.
 
-### A6.11 The resume comparator, and the first fresh review's fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
+### A6.11 The resume comparator, and the first fresh review's fixes (the Bridge, 2026-12-02; append-only; pre-data; approved by the Bridge 2026-12-02)
 
 Two things A6.4 left unwritten are written down here: the rules of the control that decides whether a resumed stage
 reproduced an uninterrupted one, and the code changes the first fresh review (fc14ef0..c8087ee) produced. All are in
@@ -853,6 +853,8 @@ It compares tree A (a stage interrupted, then resumed by the same command) with 
 from the same snapshot). It is validated for s2bg trees only. Its rules, all of them:
 1. **Dropped keys.** In json files and npz `meta`, a difference under `env`, `seconds`, `peak_footprint_mb`,
    `peak_rss_mb`, `at` or `adopted` (at any depth) is allowed and listed with its key path. `model` is not dropped.
+   `at` and `adopted` are written only by t2_fresh's step markers (git grep at bc01abb); a new writer of either key
+   name in a data file requires re-validating rule 1.
 2. **Excluded.** `<state>/t2_fresh/<stage>.started` (wall-clock time of first launch).
 3. **Stage done markers** `<state>/t2_fresh/<stage>`: present on both sides or neither; byte-identical (the test stub
    writes the literal `stub` into init and fetch), or a single `%Y-%m-%d %H:%M:%S` timestamp on each side, whose value
