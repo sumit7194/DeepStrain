@@ -1183,7 +1183,7 @@ rows are matched by name only, not exercised.
 
 **Nothing else changes:** no gate, bar, threshold, statistic, seed, injection, stage order or frozen code.
 
-### A6.14 Full-path F2 measured once on the tuning set before the lock, and two descriptive reports (the Bridge's ruling on an outside review, 2026-12-02; append-only; DRAFT, pre-data)
+### A6.14 Full-path F2 measured once on the tuning set before the lock, and two descriptive reports (the Bridge's ruling on an outside review, 2026-12-02; append-only; pre-data; approved by the Bridge 2026-12-02 on 8efe7bb, with the Bridge's two additions of the same day marked below)
 
 **Why.** A1.2 left full-path F2 unmeasured on all data. An outside review (Neon, graded by the Bridge) pointed out that the
 blinding protects the 24 O3b segments, not the tuning set, which already shaped every other part of the design. Leaving
@@ -1196,15 +1196,21 @@ threshold rule and order (§5, §6, A1.2, A2) stand as registered.
   (A6.6's code_moved, and `t2_lock.lock_commit` accepts exactly one commit adding the lock file), so a defect found
   after it could not be fixed.
 - **Code.** A main commit whose four code dirs are byte-identical to 11206dd (`git diff --stat 11206dd <commit>` over them is
-  empty, quoted in the record). It is launched through `tools/guarded_launch.sh` with no `T2_SET`, i.e. the tuning set, and
+  empty, quoted in the record, with the sha256 of every file in them; *addition*: so it tests the code the lock will freeze). It is launched through `tools/guarded_launch.sh` with no `T2_SET`, i.e. the tuning set, and
   `COH2T_FULL_OUT=results/coh2t/t2/f2full_tuning`, as A5.3 did. Commands:
   `coh2t_full.py run dec_sg,dec_train,dec_drift,sweep`, then `coh2t_full.py reduce`, then `coh2t_full.py evaluate`.
+- **Where it writes.** The override puts the scored candidates, `reduced.json` and `f2_full_eval.json` in its own directory.
+  The full path also writes its working files under the tuning tree: `state/coh2t/full/` (series, v, done markers) and, if C12
+  arbitrates, `results/coh2t/L128_c12/`. These are untracked data files inside the code dirs. No tracked file and no `.py` or
+  `.sh` is written, which is what `code_moved` checks. `git status` over the code dirs is quoted before and after.
 - **Frozen now:**
   - Families and counts: the same 200 decoys per family as the tuning shortcut, plus the A1.2 sweep (50 drifts at
     a ∈ {0.3, 0.6, 1.2, 2.4, 4.8}).
   - Amplitude rule: A1. sine-Gaussian and train decoys at their shortcut C6 raw amplitude; drifts unscaled.
   - Scoring: as the target, A1.2, at p16, L128.
-  - Threshold: `coh2t_reduce.cascade_threshold` on the tuning reduced background, 62.36 (A5.3's).
+  - Threshold: `coh2t_reduce.cascade_threshold` (`coh2t_reduce.py:167`) on the tuning reduced background, 62.36 (A5.3's).
+    `coh2t_full.evaluate` computes it at `coh2t_full.py:309` with the same function `t2_verdict.gates` uses, and
+    `t2_verdict.py:145` asserts the two equal. The value is quoted in the record.
   - Gate: per family, pass fraction ≤ 2 %; F2 full = all three families pass (`coh2t_full.evaluate`,
     `t2_verdict.py:172`).
   - Reported beside it (not gates, as A1.2): without-v fraction, the conservative self-gate count, self-gate rate, the
@@ -1219,6 +1225,8 @@ threshold rule and order (§5, §6, A1.2, A2) stand as registered.
     - Each fix gets its own commit and record, and a test that fails with the fix reverted. The full test suite passes
       before it is committed.
     - The whole pass is then re-run. Every earlier output is kept and reported beside the new one.
+    - *Addition:* a fix changes the code, so attempt 17's evidence no longer carries for it. The fix needs the Bridge's
+      review, and the affected tests and revert records are re-run before the lock.
   - **A family fails with no defect found:** recorded verbatim. The launch stops until Sumit and the Bridge decide. No
     bar, threshold, amplitude, family, rule or code changes in response. Any such change would be a new registration
     with a new fresh set.
