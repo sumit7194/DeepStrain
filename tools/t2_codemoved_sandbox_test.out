@@ -1,0 +1,6 @@
+ok   control: under the profile, fsmonitor off, the OLD unexcluded diff lists denied tuning files: 192 files listed, rc 0, e.g. ['primordial_blackhole_search/benchmark/injections.csv', 'primordial_blackhole_search/benchmark/manifest.json']
+ok   (a) code_moved(HEAD) under the profile, fsmonitor off -> []: ['RESULT []']
+ok   (b) an untracked .py under benchmark/ -> listed: ["RESULT ['primordial_blackhole_search/benchmark/zz_codemoved_probe.py']"]
+ok   (c) a tracked code file modified -> listed: ["RESULT ['tools/t2_paths_test.py']"]
+ok   the code dirs are clean again (tracked files unchanged, probe removed): git status --porcelain --untracked-files=no
+5 passed, 0 failed (of 5)

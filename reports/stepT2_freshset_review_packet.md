@@ -162,6 +162,116 @@
       **So the stub cannot distinguish the full path from the shortcut in R.** That comparison is exercised only by
       a real run.
 
+14. **The fresh review (2026-12-02) and what followed it: A6, attempts 13 and 14, and two blind spots in the stub.**
+    - **The review's blocker: the four L384 grids that N1 reuses were not in the grid manifest.** The plan said they
+      were "not used" by the fresh run, and nothing checked that statement. Fixed in A6 (amendment 0ad1fdc, code
+      aa2b046):
+      - manifest v2 (2,927 L128 + 4 L384 = 2,931 entries);
+      - a static check, `t2_grids check`, with a planted miss;
+      - an N1 pre-flight right after `plan_bg`, the earliest point at which N1's input is known; it STOPs if a reused
+        file is not in the manifest.
+      The general rule taken from it: a "not used" claim needs a static check that can fail.
+    - **The stub was blind to it, twice.**
+      - The stub's capped 6-template bank never reaches the L384 grids, so no stub attempt could have caught the
+        blocker.
+      - The stub reuses L128 grids by NAME. With the capped bank, a name-matched grid can belong to a different
+        chirp mass than the stub's template. The real run is safe from this: its bank is `bank_mcs(SPACING)`
+        (3,235 templates) and all 2,931 grids' `mc_star` equal `mcs[tid]`, which the manifest check enforces by
+        sha256. The stub's reuse is a stub-only artefact, recorded so nobody reads the stub's grid path as evidence
+        for the real one.
+    - **Attempt 13 (6d9676d, 2026-12-02 04:39) found a launch blocker in the fetch, which is why the 7e fetch dry
+      run exists.**
+      - All four test files passed: A6 36/36, band 13/13 with its plant caught, gates combo 16/16, verdict refusal 3/3.
+      - F1 passed: the set's own PAUSE stopped the fetch cleanly, with no data.
+      - F2 failed 16 s after launch: `fetch.py` `regression_fetch_running()` ran `ps -axo command`, and `/bin/ps` is
+        setuid root. macOS refuses to exec a setuid binary inside ANY sandbox-exec profile, even `(allow default)`,
+        so this was not our deny rules. Nothing was fetched or written, and the script stopped by design.
+      - Attempts 10–12 never ran the fetch in fresh mode, so the real O3b fetch would have crashed on its first call.
+    - **The fix (b256fff):**
+      - `pgrep -f fetch_test_segments.py` as an argument list with no shell; rc 0/1, any other rc raises.
+      - `tools/t2_fetch_sandbox_test.py` 4/4: (a) inside the real fresh profile, the check SEES a dummy started
+        outside the sandbox (a blind check would return False silently, the dangerous direction); (b) False with
+        none; (c) the old `ps` line still fails under the same profile.
+    - **Setuid/setgid sweep, done because one setuid binary got through.**
+      - The 17 setuid/setgid binaries in /bin, /sbin, /usr/bin and /usr/sbin are: `ps`, `at`, `atq`, `atrm`,
+        `batch`, `crontab`, `login`, `newgrp`, `quota`, `su`, `sudo`, `top`, `write`, `postdrop`, `postqueue`,
+        `traceroute`, `traceroute6`.
+      - Of the 55 Python subprocess / os.system / Popen call sites in benchmark/, pbh/, scripts/ and tools/, three
+        name one of them, and none runs in a sandboxed path:
+        - `footprint.py` `_top_mb` (`top`) runs only in the module's own `__main__` check, by hand. The production
+          reader uses `proc_pid_rusage` and works under the fresh profile.
+        - `pycbc_leak_repro.py` (`ps`) is a standalone repro that nothing imports.
+        - `t2_fetch_sandbox_test.py` case (c) is the deliberate one.
+      - The shell scripts that call ps/top (`job_guard.sh`, `stop.sh`, `k1mt_full.sh`, the guard tests) all run
+        outside the sandbox, and no T2 stage invokes a `.sh`.
+    - **Two slips of mine, recorded.**
+      - I committed a 0/5 disk-test record at 0ed0ec0: the test ran before its own script change was committed, and
+        the launch guard refused, correctly. It was re-recorded 5/5 at 6d9676d.
+      - `t2_disk_test.sh` left an empty `fresh_stub/state/` behind, which made the next stub tests refuse. It now
+        removes it (0ed0ec0).
+    - **Attempt 14 (b256fff), the same script as attempt 13 with only labels changed** (2026-12-02 05:24–06:50):
+      - Tests and stages:
+        - all four tests pass;
+        - **F1 PASS**;
+        - **F2 PASS**: two units fetched under the sandbox, sha256 matching the manifest, 20 min 50 s, the 45-min PAUSE not fired;
+        - clean, make, inject, y1bg and stage1bg DONE. y1bg was guard-paused once for 10 min (swap +704 MB) and auto-resumed; its footprint peaked at 5.68 GB.
+      - The s2bg resume control: interrupted at the n1 pre-flight with 1 bg box written, then resumed. The RESUME lines were as designed (stage, then skips for plan_bg, n1_preflight, prepseries, hashseries and vseries).
+      - **RESUME COMPARE FAIL** on 4 of 512 files, with no one-sided files and no .tmp leftovers:
+        - `state/t2_fresh/s2bg` is the stage-done marker, a wall-clock string (t2_fresh.py:176). It was not pre-declared; only `<stage>.started` was.
+        - The three `coh2t_c11true.py__{sizing,plant,valid}` step markers record sha256 of `c11true_<mode>.json`, which carries `seconds`, `peak_footprint_mb` and `env` (coh2t_c11true.py:125-126). Those json files compared equal after the pre-declared key drops; only the raw-byte hashes in the markers differ.
+        - All box npz and reduce outputs were identical.
+      - My reading: a comparator gap, not a resume defect. Under the pre-declared rule it stands as a FAIL. It is confirmed by code reading only, because the trees were deleted on FAIL (my slip: the comparator printed names, not fields).
+      - k1, fg, gates and verdict did not run.
+      - Reported to the Bridge with a proposed comparator amendment and attempt 15. GO given with a committed comparator and a self-test.
+    - **Comparator c8087ee** (tools/t2_resume_compare.py; self-test 12/12, all five of the Bridge's cases plus four of mine).
+    - **Attempt 15 not run.**
+      - The fresh Opus reviewer (diff fc14ef0..c8087ee) found that t2_stub.py:41-42 writes the literal "stub" into the init/fetch done markers. The new rule (a) requires a timestamp, so the compare would have false-FAILed with certainty. My self-test's synthetic tree had only an s2bg marker, so it missed this.
+      - The waiter was stopped by PID while still on the load gate; nothing had been launched.
+    - **The same review found two MAJORs, both verified at source:**
+      - a PAUSE during the real fetch stage exits 0, gets a done marker, and wedges every re-launch;
+      - the K1 plan write is not atomic.
+    - It also found a fail-open on NaN in the C11 plant check, code_moved passing silently on a git error, and no per-step code check. Fixes, the comparator hardening and the A6.11 draft are proposed to the Bridge, awaiting a GO.
+
+15. **Review round 1 fixed (2026-12-02): 1f600dd, 0715a30, 606c9a9, bc01abb, 3c4696a; records 4fc7750, 7a7dd5e;
+    A6.11 approved (98b91a1 on the amendments branch).**
+    - **The fixes:**
+      - **M1:** a PAUSE leaves no fetch done marker; Y0 is write-once with a row-count check.
+      - **M2:** the K1 plan is written atomically.
+      - **m3:** the plant check fails closed on NaN.
+      - **m5/m6:** code_moved raises on a git error and catches renames and untracked code, and runs before every child.
+      - **Launch and inputs:** LAUNCH_HASH; the data re-hash before inject; K1 PASS required before fg (with the stub's STUB line); the reducer's tmp filter; the lock's venv_sha256.
+      - **Q2:** the Y1 foreground NaN is refused.
+      - **Q1:** the ablation test.
+      - **The comparator:** hardened, and its self-test now runs only on a real stub tree.
+    - **Process slips caught by the suites, not by review:** the ablation test and the sandbox test each left an empty `fresh_stub/state` behind (fixed in 0715a30 and 606c9a9). Re-recording `tools/*.out` while a6 ran tripped a6's own code_moved check, which is correct: a tracked change under tools/. So records are now written to the scratchpad first.
+    - **§7 "no retry" after a correctness stop stays procedural** (the Bridge): a re-launch after an assert is not blocked in code. It is recorded in A6.11.
+
+16. **The second fresh review (fc14ef0..7a7dd5e, 2026-12-02): no BLOCKER, one MAJOR reproduced.**
+    - **MAJOR 1:** inside the fresh sandbox, `git diff` gives the right answer only because git's fsmonitor daemon vouches for files the sandbox denies. With `-c core.fsmonitor=false` under the real profile it listed **192 tracked tuning files as changed, rc 0**. A daemon restart mid-stage would have made the per-child recheck refuse spuriously, and the exposure predated round 1. Fixed by running with fsmonitor off and excluding exactly the sandbox's deny list, with a static test that no code lies under it and an in-profile test of both halves.
+    - **Minors, all fixed:**
+      - recheck after each child and before done;
+      - the comparator requires the stage's own done marker on both sides;
+      - the interruption evidence is tied to tree A, and a box-level resume is required for s2bg;
+      - `f64_seconds` is dropped (writer coh2t_drive.py:1986, wall clock only);
+      - commit checks fail closed on a git error;
+      - atomic_write with fsync, and named STOP lines for empty markers;
+      - the publish_y1 tmp filter.
+    - **The fixes:** dev commits 83d7620 (code) and 3759fac (comparator), reaching main after attempt 16. A6.12 draft is a27ace1 on the amendments branch.
+    - **Known limit, recorded not changed:** `venv_sha256` hashes each installed distribution's name and version only. An in-place edit to a file inside site-packages would not be seen. The venv is outside the code dirs, so code_moved does not see it either.
+
+17. **Attempt 16 (at 7a7dd5e, 2026-12-02 07:38–09:47): ended at k1 on MAJOR 1, live.**
+    - **Passed:**
+      - pre-run tests: a6 67/67, band 13/13 + plant, gates 16/16, verdict refusal 3/3, ablation 4/4;
+      - F1; F2;
+      - **F3a:** fetch STAGE PAUSEd with L1 dropped. The stage refused with "fetch incomplete: 1 of 2 units", and no done marker was written.
+      - **F3b:** the re-launch logged RESUME stage fetch, re-fetched L1 under the sandbox, and wrote the step and stage markers;
+      - clean, make, inject, y1bg, stage1bg;
+      - the comparator self-test on clones of the real tree B: 24/24, 512 files;
+      - **RESUME COMPARE PASS** (bc01abb): 512 files, 0 differ, 36 equal-not-identical.
+    - **Box-level resume was NOT exercised.** The interrupt trigger fired on `box_0000_bg.npz` existing. But `coh2t_drive.todo_boxes` counts a box done only when every kind is on disk, and box 0's twin file was not yet written. So the resume logged "4 boxes to do" and redid all four. Under the round-2 comparator rule this run would be vacuous. Attempt 17's trigger now waits for the drive's own box-complete line "(1/N)".
+    - **k1 REFUSED by A6.6:** 8 tracked tuning files were listed as changed (injections.csv, manifest.json, six results/coh2c files). Outside the sandbox, with fsmonitor off, `git diff 7a7dd5e` on them is empty. This is MAJOR 1's failure mode in a real run, and it hit 17 minutes after the same check passed in s2bgB. Its trigger is not identified. The fix 83d7620 is the live test in attempt 17.
+    - fg, gates, verdict and readback did not run. The trees were deleted (compare PASS), 25.88 → 39.88 GB.
+
 ## Desk pass: every assert and hard failure reachable from `t2_verdict.gates()` and `verdict()` (the Bridge, after attempt 8)
 
 (a) = a real gate or integrity check; it keeps failing closed. (b) = it assumes a property of real data that the stub
