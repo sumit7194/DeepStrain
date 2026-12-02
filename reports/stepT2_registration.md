@@ -898,67 +898,126 @@ from the same snapshot). It is validated for s2bg trees only. Its rules, all of 
 - **The ablation's detecting path (Q1)** is exercised by `tools/t2_ablation_test.py` (1.05×, 1.00×, 0.95×).
 - **§7 "no retry" after a correctness stop stays procedural**, recorded, not enforced in code.
 
-### A6.12 The resume control's evidence, f64_seconds, and the second fresh review's fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
+### A6.12 The resume control's evidence, f64_seconds, and the second and third fresh reviews' fixes (the Bridge, 2026-12-02; append-only; DRAFT, pre-data)
 
-A6.11 stands as approved. This adds to it; nothing here changes a bar, threshold, x\*, p, L, K, N_BOOT, segment count,
+A6.11 stands as approved. This adds to it. Nothing here changes a bar, threshold, x\*, p, L, K, N_BOOT, segment count,
 injection design or prediction. All changes are in code frozen at the step-4 commit, which has not been made.
 
-**The resume control** (`tools/t2_resume_compare.py` **at commit 3759fac**; A6.11's rules 1–10 stand, with these
-additions):
-- **Rule 1 adds one dropped key, `f64_seconds`.** `git grep -n f64_seconds` at 847ab41 (every file but `*.out`; no
-  key name built dynamically) finds exactly two writers.
-  - `coh2t_drive.py:1986`, in `c12_float64`, the C12 float64 arbitration record (`meta["c12"]`) of a box:
-    `f64_seconds=round(time.time() - t0, 1)`, with `t0 = time.time()` at the start of `c12_float64`
-    (coh2t_drive.py:1963). This is the wall-clock time of the float64 re-run, and nothing else.
-  - `coh2t_c12_silent.py:177`, in its `decsg_all` mode: `f64_seconds=sec`, where `sec` is the third value returned
-    by `recompute_f64` (coh2t_c12_silent.py:78-101), `round(time.time() - t0, 1)`. Here `t0 = time.time()` is taken
-    just before `D.chunk(...)`, so `sec` is the wall-clock time of the input regeneration plus the float64 re-run, and
+**Pinned commits.**
+- The resume control is `tools/t2_resume_compare.py` and its self-test `tools/t2_resume_compare_test.py`, **at commit
+  55d8587** (unchanged since).
+- The code is at 55d8587, with two test-only commits after it: afa92f7 and 1d21513 (`tools/t2_a6_test.py`).
+- Line numbers below are at 1d21513.
+
+**The resume control.** A6.11's rules 1–10 stand, with these additions.
+- **Rule 1 adds one dropped key, `f64_seconds`.** `git grep -n f64_seconds` at 1d21513 (every file but `*.out` and
+  `reports/`; a dynamic-name grep for `"f64_"`, `f64_{` and `"f64_" +` finds none) gives exactly two writers. The
+  other hits are readers: a log line (coh2t_drive.py:1988), the comparator's DROP set, and its self-test.
+  - **Writer 1: `coh2t_drive.py:1984`,** in `c12_float64`: `f64_seconds=round(time.time() - t0, 1)`, with
+    `t0 = time.time()` at coh2t_drive.py:1961, the start of `c12_float64`. It is the wall-clock time of the float64
+    re-run, and nothing else.
+  - **Writer 2: `coh2t_c12_silent.py:177`,** in its `decsg_all` mode: `f64_seconds=sec`, where `sec` is the third
+    value returned by `recompute_f64` (coh2t_c12_silent.py:78-101), `round(time.time() - t0, 1)`. Its `t0` is at
+    :85, just before `D.chunk(...)`. It is the wall-clock time of the input regeneration plus the float64 re-run, and
     nothing else.
-  - The second writer cannot reach a tree the resume control compares, on three counts:
-    - it writes only `box_<tid>_dec_sg.npz`, a dec_sg box, and the s2bg stage scores only bg, twin and allen_* (its
-      dec_sg boxes are scored in the fg stage, t2_fresh.py:371-375);
+  - **Where the key lands.** Each writer puts it in the box's `meta["c12"]`. On a float64 breach each also writes it
+    into `L128_c12/box_*_f64_breach.npz` and `C12_STOP`: coh2t_drive.py:1990-1991, coh2t_c12_silent.py:181-182.
+    - `C12_STOP` has no `.json` suffix, so the comparator compares it byte for byte, with no drop.
+    - A breach stops the stage, so the stage done marker is absent and rule 3 FAILs the comparison anyway. No
+      compared tree carries a breach record.
+  - **Writer 2 cannot reach a compared tree,** for three reasons:
+    - its dec_sg boxes are not scored in s2bg, which scores only bg, twin and allen_* (t2_fresh.py:346-347); dec_sg is
+      in the fg stage, t2_fresh.py:373;
     - no t2_fresh stage runs it;
-    - it is not a step-6 module (`tools/t2_paths_test.py` STEP6), and no step-6 module imports it. Only
-      `coh2t_c12_b4.py` and `coh2t_c12_tie.py` do, and neither is step-6.
-  - Without the drop, any C12 arbitration in an s2bg box makes the comparison FAIL, and a known false alarm trains
-    everyone to wave FAILs through. A new writer of the key name in a data file requires re-validating rule 1, as for
-    `at` and `adopted`.
-  - *(Correction to the first draft, a27ace1: it called coh2t_drive.py:1986 the "only writer". The Bridge's git grep
-    found the second writer.)*
+    - it is not a step-6 module (`tools/t2_paths_test.py` STEP6), no step-6 module imports it (only `coh2t_c12_b4.py`
+      and `coh2t_c12_tie.py` do), and it reads `decoy_calibration.json` at import, so it cannot run before fg's calib.
+  - **Why drop it.** Without the drop, any C12 arbitration in an s2bg box makes the comparison FAIL. A known false
+    alarm trains everyone to wave FAILs through.
+  - A new writer of the key name in a data file requires re-validating rule 1, as for `at` and `adopted`.
+  - *Correction to the first draft (a27ace1):* it called coh2t_drive.py:1986 the "only writer". The Bridge's git grep
+    found the second. The third review re-checked both and found no third (2026-12-02).
 - **Rule 3 is tightened.** The compared stage's own done marker must exist on BOTH sides. "Neither" now fails, because
   two trees that stopped at the same point would otherwise pass.
-- **Rule 8 is tightened.** The evidence of interruption must come from tree A's own run:
-  - the log's `RESUME stage <stage> (first started X)` carries X = the wall-clock part of A's `<stage>.started`;
-  - A's and B's `.started` differ, so A and B are two runs;
-  - at least one `RESUME skip` follows the RESUME line;
-  - for s2bg, a **box-level resume is required**: a `BOXLOOP <kinds>: N boxes left at launch` line (written by
-    `t2_fresh.run_kinds`) before the RESUME line, and one for the same kinds after it with 0 < M < N. That means at
-    least one box was written before the interruption and at least one was left.
+- **Rule 8 is tightened.** Interruption must be evidenced from tree A's own run, and its absence from B's:
+  - **A's log** (`--resume-log`) carries `T2FRESH RESUME stage <stage> (first started X)`, where X is the wall-clock
+    part of A's `<stage>.started`.
+  - A's and B's `.started` differ, so these are two runs.
+  - At least one `T2FRESH RESUME skip` follows the RESUME line.
+  - **For s2bg, a box-level resume is required.** A `T2FRESH BOXLOOP <kinds>: N boxes left at launch` line, written by
+    `t2_fresh.run_kinds`, appears before the RESUME line, and one for the same kinds after it, with 0 < M < N. So at
+    least one box was complete before the interruption and at least one was left.
+  - **B's log** (`--b-log`, required; review 3 m-b) carries `T2FRESH FIRST START stage <stage> (X)`, where X is the
+    wall-clock part of B's `<stage>.started`. t2_fresh logs this line when it first writes `.started`.
+  - B's log has **no** `T2FRESH RESUME` line.
+  - For every kinds whose BOXLOOP A logged before its resume, B's first BOXLOOP for those kinds has the same N.
+  - The RESUME and BOXLOOP patterns are anchored on `T2FRESH` (review 3 n7).
+  - If any of these is missing, the comparison is VACUOUS and FAILS. Without the B half, two resumed runs (a power
+    loss during B) would share any deterministic resume error and PASS. The stub's s2bg runs use log names carrying
+    the attempt number, so no log is reused.
+- **Rule 11 (new; review 3 m-a).** Only `--stage s2bg` is accepted. Any other stage is a COMPARE ERROR (exit 2),
+  because no other stage's tree has been run through the control. k1 and fg trees carry timing keys that are not
+  declared, and box-level evidence is defined only for s2bg.
+- **Rule 10's self-test** runs on a real stub tree.
+  - These cases FAIL:
+    - a log whose first-started is not A's;
+    - one shared `.started`;
+    - no box-level resume;
+    - no BOXLOOP lines;
+    - another stage's RESUME lines;
+    - the done marker missing on both sides;
+    - B's log with a RESUME line;
+    - B's FIRST START not B's `.started`;
+    - B's first BOXLOOP N not A's;
+    - no BOXLOOP in B's log.
+  - A differing `meta.c12.f64_seconds` PASSES and is listed.
+  - The command line: `--stage k1` is a COMPARE ERROR (exit 2); no `--b-log` exits 2; case (0)'s trees and logs PASS
+    (exit 0).
+  - 38 cases. In stub attempt 17 the same self-test also runs against a copy of the comparator with m-a and m-b
+    reverted. The new cases must FAIL there.
 
-  Otherwise the comparison is VACUOUS and FAILS. The stub's s2bg runs use log names carrying the attempt number, so no
-  log is reused.
-- **Rule 10's self-test** (on a real stub tree) adds cases for each of these. A log whose first-started is not A's, one
-  shared `.started`, no box-level resume, no BOXLOOP lines, another stage's RESUME lines, and the done marker missing on
-  both sides each FAIL. A differing `meta.c12.f64_seconds` PASSES and is listed. 31 cases.
-
-**The second fresh review's fixes** (dev commits 83d7620 and 3759fac, to reach main after stub attempt 16):
+**The second fresh review's fixes** (83d7620, 3759fac, 56e7e49):
 - **code_moved does not depend on a daemon (review 2, MAJOR 1).**
-  - git runs with `core.fsmonitor=false`.
-  - The pathspec excludes exactly the paths the fresh sandbox denies, taken from `dataset.py`'s own deny list, while
-    the allowlisted reads inside them stay checked.
+  - git runs with `core.fsmonitor=false` (and `LC_ALL=C`, review 3 n5).
+  - The work-tree checks (uncommitted tracked changes; untracked or ignored `.py`/`.sh`) exclude exactly the paths the
+    fresh sandbox denies, taken from `dataset.py`'s own deny list (`_TUN`). The allowlist inside them (`_OK`,
+    `_OK_DIRS`) is checked by both work-tree checks (review 3 n2).
   - Before this, under the fresh profile with no fsmonitor daemon vouching, `git diff` listed all 192 tracked tuning
-    files as changed, with rc 0. That is a spurious mid-stage refusal.
-  - A static test asserts that no tracked `.py` or `.sh` lies under any excluded path, so the exclusion cannot hide
-    code. An in-profile test with fsmonitor forced off shows both halves: nothing is listed spuriously, and a planted
-    untracked `.py` and a modified tracked code file are listed.
-  - Wording: code_moved checks every TRACKED file under the code dirs, of any kind, and untracked or ignored `.py`/`.sh`.
-- **The code and venv check also runs after every child and before the stage done marker** (MINOR 2), so no marker
-  records a step that ran while code moved.
+    files as changed, rc 0. In stub attempt 16, k1 was refused this way on 8 unchanged tuning files.
+  - **The committed lock-to-HEAD diff uses the FULL code dirs, deny list included (review 3 n3).** It compares trees
+    and stats no file. So a committed change after the lock to `manifest.json`, `injections.csv` or a tuning result
+    refuses.
+  - Tests:
+    - static: no tracked `.py`/`.sh` lies under any excluded path;
+    - static: every git call in `code_moved` and `tracked_unchanged` passes `NO_FSMONITOR` (review 3 m-c);
+    - in-profile, with fsmonitor forced off: nothing is listed spuriously; a planted untracked `.py`, a modified
+      tracked code file and a modified allowlisted tracked file (`results/coh2/T_cost.json`) are listed;
+    - in-profile under the repo's own git config: nothing spurious;
+    - in a throwaway repository: a committed change to a denied path is listed and an uncommitted one is not; an
+      untracked `.py` under an allowlisted dir is listed.
+- **The code and venv check runs after every child launched through `run()`, and before the stage done marker**
+  (MINOR 2). So no marker records a step that ran while code moved.
+  - `run_kinds`' `remaining` query (`left()`) is a child outside `run()` and is not rechecked (review 3 n1). It writes
+    nothing and no marker covers it. The next `run()` and `done()` recheck.
 - **Commit checks fail closed on a git error** (MINOR 6): `committed()` and the verdict's gates-commit check.
-- **Power-loss durability** (MINOR 7).
-  - One `atomic_write` (temp file, fsync, rename, fsync the directory) is used for step markers, `.started`, stage
-    done markers, the K1 plan, sizing and gate, the Y0 csv, the gates and the verdict.
-  - An empty or unparsable step marker or `.started` gives a named `STOP (resume)` line, not a traceback.
+- **Power-loss durability** (MINOR 7; review 3 m-d).
+  - One `dataset.atomic_write`: write a temp file (the writer's own temp name kept), flush it, then `F_FULLFSYNC` it.
+    `F_FULLFSYNC` is used because on macOS `os.fsync` stops at the drive's cache; `os.fsync` is the fallback if it is
+    refused. Then rename, and `F_FULLFSYNC` the directory.
+  - It is used for:
+    - step markers, `.started` and stage done markers;
+    - the K1 plan, sizing and gate; the Y0 csv; the gates and the verdict;
+    - every box output (`coh2t_drive.write_box`) and `coh2t_drive.atomic_json` (plan, plan_bg, n1 pre-flight, series
+      hashes);
+    - the c11true outputs, the injection table and seed.json, caught_bg.json, the oracle checkpoints, the fresh
+      manifest and bg_phase.json.
+  - A marker therefore never outlives the output it vouches for.
+  - An empty, unparsable or wrongly typed step marker (`sha256` not a dict, `at` not a string; review 3 n6), or an
+    empty `.started`, gives a named `STOP (resume)` line, not a traceback.
 - **`publish_y1` skips temp leftovers** (NOTE 9).
 - **Recorded limit, not changed** (NOTE 8): `venv_sha256` covers each installed distribution's name and version only,
   so an in-place edit inside site-packages would not be seen.
+- **Notes from review 3, recorded and not changed:**
+  - n4: an unused variable in t2_verdict;
+  - n8: code_moved refreshes `.git/index`, so it is not strictly read-only;
+  - n9: a kill between a box's last write and its refs unlink leaves leftover refs, a spurious FAIL, never a wrong
+    PASS.
